@@ -18,6 +18,22 @@
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
     var brand = 'Буратино 3.4';
+    // Lampa uses the saved extension entry for the name in Settings.
+    function nameInstalledPlugin() {
+        var plugins = window.Lampa && Lampa.Plugins;
+        if (!plugins || typeof plugins.get !== 'function' || typeof plugins.save !== 'function') return;
+        var changed = false;
+        plugins.get().forEach(function (entry) {
+            var url = entry && entry.url;
+            if (typeof url !== 'string') return;
+            if (!/^https?:\/\/(?:cdn\.jsdelivr\.net\/gh\/a-nemilov\/tvplugin@[^/]+|a-nemilov\.github\.io\/tvplugin)\/(?:install|plugin)\.js(?:[?#]|$)/i.test(url)) return;
+            if (entry.name) return;
+            entry.name = 'Буратино';
+            changed = true;
+        });
+        if (changed) plugins.save();
+    }
+    nameInstalledPlugin();
     var puppet = '<svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12Q11 -3 22 7l6 7-20 4 4-8-6 3M10 13l15-3M15 6l5-1M9 18l-3 7 5-1-1 5 5-1 1 6-5 4h17l-5-5c3-1 4-4 4-7l11-4-12-1-1-6M20 28q2 3 6 1M15 22c-5-3-5 6 0 5"/><circle cx="21.5" cy="20" r="1.55" stroke="none" fill="currentColor"/><circle cx="4" cy="14" r="2.3" fill="currentColor"/></svg>';
     var teaStyles = [
         '.tea-room{position:relative;height:100%;overflow:hidden;color:#fff;background:#0b1316;line-height:1.3}',
