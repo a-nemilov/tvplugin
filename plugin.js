@@ -1,4 +1,4 @@
-// Буратино 3.6 · Lampa · ES5
+// Буратино 3.7 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.6';
+    var brand = 'Буратино 3.7';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -661,7 +661,14 @@
             });
             if (ep.number && episodeReport) {
                 line('Ответы источников', 'Сезон ' + ep.season + ' · Серия ' + ep.number, '›', 'report', function () {
-                    menu('Ответы источников', episodeReport.map(function (result) {
+                    var location = window.location;
+                    var host = location.host ? location.protocol + '//' + location.host : location.protocol;
+                    var details = [
+                        'Lampa · ' + host,
+                        'Карточка · ' + (m.source || '—') + ' ' + (m.id || '—') + ' · ' + (year || '—'),
+                        'IMDb · ' + (imdb || '—') + ' / КП · ' + (m.kinopoisk_id || m.kp_id || '—')
+                    ];
+                    menu('Ответы источников', details.concat(episodeReport).map(function (result) {
                         return option(result, close);
                     }), close);
                 });
