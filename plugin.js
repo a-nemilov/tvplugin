@@ -1,4 +1,4 @@
-// Буратино 3.9 · Lampa · ES5
+// Буратино 3.10 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.9';
+    var brand = 'Буратино 3.10';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -44,10 +44,10 @@
         '.tea-brand{font-size:.94em;font-weight:600;color:#f6d799}.tea-brand svg{width:1.6em;height:1.6em;margin-right:.65em}',
         '.tea-title{font-size:2.25em;font-weight:700;margin:.23em 0 .12em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}',
         '.tea-summary,.tea-caption,.tea-label{color:#c7d1d2;font-size:.88em}',
-        '.tea-tools{margin:1.5em 0 1.25em;flex-shrink:0}.tea-tool{min-width:0;flex:1;margin-right:.65em;padding:.6em .9em;background:rgba(39,51,55,.95);border-radius:.55em;cursor:pointer}',
+        '.tea-tools{align-items:stretch;margin:1.5em 0 1.25em;flex-shrink:0}.tea-tool{min-width:0;flex:1;margin-right:.65em;padding:.6em .9em;background:rgba(39,51,55,.95);border-radius:.55em;cursor:pointer}',
         '.tea-tool:last-child{margin-right:0}.tea-tool strong,.tea-name,.tea-caption{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.tea-tool strong{font-size:1.04em}.tea-label{font-size:.78em;margin-bottom:.18em}.tea-label:after{content:"▾";float:right}',
-        '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{flex:none;margin-left:.3em;font-size:1.25em}.tea-refresh .tea-loader{display:block}',
+        '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 2.85em;min-height:2.85em;box-sizing:border-box;padding:0;font-size:1.25em}.tea-refresh .tea-loader{display:block}',
         '.tea-list{flex:1;min-width:0;height:100%;overflow:auto;padding:0 .25em 2em;box-sizing:border-box;scrollbar-width:none}.tea-list::-webkit-scrollbar{display:none}',
         '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:rgba(32,44,48,.94);cursor:pointer;min-height:2.5em}',
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
@@ -174,7 +174,18 @@
         this.render = function (js) { return js ? button[0] : button; };
         this.start = function () {
             running = true;
+            var lastListKey;
             function move(dir) {
+                var row = list.find('[data-tea="' + focusKey + '"]')[0];
+                if (dir === 'left' && row) {
+                    lastListKey = focusKey;
+                    focusKey = 'service';
+                    return refocus();
+                }
+                if (dir === 'right' && focusKey === 'service' && list.find('.selector').length) {
+                    focusKey = lastListKey || 'first';
+                    return refocus();
+                }
                 if (Navigator.canmove(dir)) Navigator.move(dir);
                 else if (dir === 'up') Lampa.Controller.toggle('head');
             }
