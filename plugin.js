@@ -1,4 +1,4 @@
-// Буратино 3.13 · Lampa · ES5
+// Буратино 3.14 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.13';
+    var brand = 'Буратино 3.14';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -44,13 +44,14 @@
         '.tea-brand{font-size:.94em;font-weight:600;color:#f6d799}.tea-brand svg{width:1.6em;height:1.6em;margin-right:.65em}',
         '.tea-title{font-size:2.25em;font-weight:700;margin:.23em 0 .12em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}',
         '.tea-summary,.tea-caption,.tea-label{color:#c7d1d2;font-size:.88em}',
-        '.tea-tools{align-items:stretch;margin:1.5em 0 1.25em;flex-shrink:0}.tea-tool{min-width:0;flex:1;margin-right:.65em;padding:.6em .9em;background:rgba(39,51,55,.95);border-radius:.55em;cursor:pointer}',
+        '.tea-tools{align-items:center;margin:.85em 0;padding-right:.25em;flex-shrink:0}.tea-tool{min-width:0;flex:1;margin-right:.65em;padding:.6em .9em;background:rgba(39,51,55,.95);border-radius:.55em;cursor:pointer}',
         '.tea-tool:last-child{margin-right:0}.tea-tool strong,.tea-name,.tea-caption{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.tea-tool strong{font-size:1.04em}.tea-label{font-size:.78em;margin-bottom:.18em}.tea-label:after{content:"▾";float:right}',
-        '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 2.85em;min-height:2.85em;box-sizing:border-box;padding:0;font-size:1.25em}.tea-refresh .tea-loader{display:block}',
+        '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 2.4em;height:2.4em;box-sizing:border-box;padding:0;font-size:1em;line-height:1}.tea-refresh .tea-loader{display:block}',
         '.tea-list{flex:1;min-width:0;height:100%;overflow:auto;padding:0 .25em 2em;box-sizing:border-box;scrollbar-width:none}.tea-list::-webkit-scrollbar{display:none}',
         '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:#202c30;cursor:pointer;min-height:2.5em}',
         '.tea-tool[data-tea="source"],.tea-tool[data-tea="voice"],.tea-tool[data-tea="quality"]{flex:0 1 auto;max-width:33%}.tea-tool[data-tea="retry"],.tea-refresh{margin-left:auto}.tea-line.tea-stream{min-height:0;padding:.38em .7em;margin-bottom:.26em}.tea-stream .tea-caption{margin-top:0;font-size:.78em}.tea-stream .tea-name{font-size:1em}',
+        '.tea-tools .tea-compact{display:flex;align-items:center;box-sizing:border-box;height:2.4em;min-height:0;padding:0 .95em;line-height:1;white-space:nowrap}.tea-compact .tea-filter-text{min-width:0;overflow:hidden;text-overflow:ellipsis}.tea-compact .tea-filter-arrow{flex:none;margin-left:.5em}.tea-room .tea-filter-active:not(.focus){background:#394744;box-shadow:inset 0 0 0 1px #b59b63;color:#ffe5ad}',
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
@@ -632,7 +633,7 @@
             }), close);
         }
         function seasonTool() {
-            var seasonButton = $('<div class="selector tea-tool"></div>').text('Сезон ' + season + ' ▾');
+            var seasonButton = compactFilter('Сезон ' + season);
             tools.append(control(seasonButton, 'season', function () {
                 options('Сезон', seasonIds, function (id) { season = +id; focusKey = 'first'; showEpisodes(); });
             }));
@@ -725,6 +726,11 @@
         function displayOrder(a, b) {
             return Number(isFavorite(b)) - Number(isFavorite(a)) || qualityRank(b) - qualityRank(a);
         }
+        function compactFilter(label) {
+            return $('<div class="selector tea-tool tea-compact"></div>')
+                .append($('<span class="tea-filter-text"></span>').text(label))
+                .append($('<span class="tea-filter-arrow" aria-hidden="true">▾</span>'));
+        }
         function draw() {
             reset();
             var ep = currentEp;
@@ -741,7 +747,8 @@
                 });
                 if (values.length < 2) return;
                 var selected = filters[field] || 'Все';
-                var filter = $('<div class="selector tea-tool"></div>').text(label + ': ' + (field === 'voice' ? voiceLabel(selected).name : selected) + ' ▾');
+                var filter = compactFilter(label + ': ' + (field === 'voice' ? voiceLabel(selected).name : selected));
+                if (filters[field]) filter.addClass('tea-filter-active');
                 tools.append(control(filter, field, function () {
                     options(label, values, function (v) {
                         filters[field] = v === 'Все' ? '' : v;
