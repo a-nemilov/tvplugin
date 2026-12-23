@@ -1,4 +1,4 @@
-// MyOnline 2.1 · Lampa · ES5
+// MyOnline 2.2 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -128,7 +128,7 @@
                 }
                 function sources() {
                     if (token !== generation || !$.contains(document, button[0])) return;
-                    menu(heading + ' · MyOnline 2.1', groups.concat([
+                    menu(heading + ' · MyOnline 2.2', groups.concat([
                         row(message || 'Повторить поиск', message ? 'OK — повторить поиск' : 'Заново проверить источники', search),
                         row('Настройки', 'Личный каталог и прямая ссылка', home)
                     ]), close);
@@ -439,7 +439,7 @@
                     entry.subtitle = String(detail || '').replace(/[<>]/g, '');
                     return entry;
                 }
-                function pick(rows, fields, back) {
+                function pick(rows, fields, back, retryAll) {
                     if (!current()) return;
                     if (!fields.length) {
                         var qualities = {}, list = [];
@@ -479,8 +479,9 @@
                                 if (tags.indexOf(q) < 0) tags.push(q);
                             });
                             var prefix = field === 'season' ? 'Сезон ' : field === 'episode' ? 'Серия ' : '';
-                            return item(prefix + g.name, tags.join(' · '), function () { pick(g.rows, fields.slice(1), show); });
+                            return item(prefix + g.name, (field === 'source' && type === 'tv' ? 'Вариантов: ' + g.rows.length + ' · ' : '') + tags.join(' · '), function () { pick(g.rows, fields.slice(1), show); });
                         });
+                        if (field === 'source' && retryAll) items.push(item('Проверить все источники', 'Дождаться ответов · до 15 секунд', retryAll));
                         if (field === 'source' && type === 'movie') items.push(item('Другие источники', 'Архив и личная библиотека', other));
                         menu(heading, items, back);
                     }
@@ -498,16 +499,33 @@
                         if (!current()) return;
                         function show() { episodes(season, list, back); }
                         menu(heading + ' · Сезон ' + season, list.map(function (ep) {
-                            return item('Серия ' + ep.number, ep.name || title, function () {
-                                var pending = 2, variants = [], failed = 0;
+                            function findEpisode(waitAll) {
+                                var providers = ['Zetflix', 'VeoVeo', 'Filmix', 'Kinotochka'];
+                                var pending = providers.length, variants = [], failed = 0;
+                                var finished = false, grace, jobs = [];
+                                function present() {
+                                    if (finished) return;
+                                    finished = true;
+                                    clearTimeout(grace);
+                                    jobs.forEach(function (job) { if (job.readyState !== 4) job.abort(); });
+                                    if (!current()) return;
+                                    if (!variants.length) {
+                                        notify(failed ? 'Не все источники ответили. Попробуйте ещё раз' : 'Для этой серии пока нет видео');
+                                        return show();
+                                    }
+                                    variants.sort(function (a,b) {
+                                        return providers.indexOf(a.source) - providers.indexOf(b.source);
+                                    });
+                                    pick(variants, ['source','voice'], show, function () { findEpisode(true); });
+                                }
                                 var params = {id:m.id, imdb_id:imdb, kinopoisk_id:m.kinopoisk_id || m.kp_id,
                                     title:title, original_title:original, serial:1, year:year,
                                     rchtype:'cors', season:season, episode:ep.number};
                                 var query = Object.keys(params).filter(function (k) { return params[k]; })
                                     .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
                                 notify('Ищу озвучки · S' + season + ' E' + ep.number);
-                                ['Zetflix', 'VeoVeo'].forEach(function (provider) {
-                                    request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data) {
+                                providers.forEach(function (provider) {
+                                    jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data) {
                                         if (!current()) return;
                                         if (!data || !Array.isArray(data.streams)) failed++;
                                         else data.streams.forEach(function (stream) {
@@ -516,16 +534,12 @@
                                                 quality:stream.quality || 'Авто', url:stream.url,
                                                 season:season, episode:ep.number});
                                         });
-                                        if (--pending) return;
-                                        if (!variants.length) {
-                                            notify(failed ? 'Не все источники ответили' : 'Для этой серии пока нет видео');
-                                            return show();
-                                        }
-                                        variants.sort(function (a,b) { return b.source.localeCompare(a.source); });
-                                        pick(variants, ['source','voice'], show);
-                                    }, true);
+                                        if (!--pending) return present();
+                                        if (!waitAll && variants.length && !grace) grace = setTimeout(present, 2200);
+                                    }, true));
                                 });
-                            });
+                            }
+                            return item('Серия ' + ep.number, ep.name || title, function () { findEpisode(false); });
                         }), back);
                     }
                     function render(rows) {
@@ -596,9 +610,9 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 2.1 · ' + title, items, close);
+            menu('MyOnline 2.2 · ' + title, items, close);
         }
-        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.1</span></div>');
+        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.2</span></div>');
         button.on('hover:long', function () {
             generation++;
             home();
