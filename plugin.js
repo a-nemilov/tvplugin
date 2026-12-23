@@ -548,8 +548,11 @@
             seasons[season].forEach(function (ep) {
                 var known = cache[ep.season + '-' + ep.number];
                 var best = known && known.rows.length ? sorted(known.rows, pref)[0] : null;
-                var caption = best ? best.source + ' · ' + best.voice : ep.name || 'Выбрать озвучку и качество';
-                line('Серия ' + ep.number, caption, best ? qLabel(best) : '›', 'ep' + ep.number, function () {
+                var progress = timeline(ep).percent || 0;
+                var caption = progress >= 90 ? '✓ Просмотрено' :
+                    progress > 0 ? 'Просмотрено ' + Math.floor(progress) + '% · продолжить' :
+                    best ? best.source + ' · ' + best.voice : ep.name || 'Выбрать озвучку и качество';
+                line('Серия ' + ep.number, caption, progress >= 90 ? '✓' : best ? qLabel(best) : '›', 'ep' + ep.number, function () {
                     openEpisode(ep, false);
                 }, ep);
             });
