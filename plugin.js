@@ -1,4 +1,4 @@
-// MyOnline 2.2 · Lampa · ES5
+// MyOnline 2.3 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -128,7 +128,7 @@
                 }
                 function sources() {
                     if (token !== generation || !$.contains(document, button[0])) return;
-                    menu(heading + ' · MyOnline 2.2', groups.concat([
+                    menu(heading + ' · MyOnline 2.3', groups.concat([
                         row(message || 'Повторить поиск', message ? 'OK — повторить поиск' : 'Заново проверить источники', search),
                         row('Настройки', 'Личный каталог и прямая ссылка', home)
                     ]), close);
@@ -439,11 +439,19 @@
                     entry.subtitle = String(detail || '').replace(/[<>]/g, '');
                     return entry;
                 }
+                function qualityRank(row) {
+                    var q = String(row.quality || '');
+                    if (/4k|uhd/i.test(q)) return 2160;
+                    var size = /(?:^|[^0-9])(\d{3,4})\s*[x×]\s*(\d{3,4})/i.exec(q);
+                    var label = /(?:^|[^0-9])(\d{3,4})(?:p|$)/i.exec(q);
+                    return size ? +size[2] : label ? +label[1] : 0;
+                }
                 function pick(rows, fields, back, retryAll) {
+                    rows = rows.slice().sort(function (a, b) { return qualityRank(b) - qualityRank(a); });
                     if (!current()) return;
                     if (!fields.length) {
                         var qualities = {}, list = [];
-                        rows.slice().sort(function (a,b) { return (parseInt(b.quality,10)||0) - (parseInt(a.quality,10)||0); }).forEach(function (r) {
+                        rows.forEach(function (r) {
                             var q = String(r.quality || 'Авто');
                             if (/^\d+$/.test(q)) q += 'p';
                             if (!Object.prototype.hasOwnProperty.call(qualities, q) && /^[0-9]{3,4}p$/.test(q)) qualities[q] = r.url;
@@ -500,7 +508,7 @@
                         function show() { episodes(season, list, back); }
                         menu(heading + ' · Сезон ' + season, list.map(function (ep) {
                             function findEpisode(waitAll) {
-                                var providers = ['Zetflix', 'VeoVeo', 'Filmix', 'Kinotochka'];
+                                var providers = ['VideoDB', 'Kinogo', 'Zetflix', 'VeoVeo', 'Filmix', 'Kinotochka'];
                                 var pending = providers.length, variants = [], failed = 0;
                                 var finished = false, grace, jobs = [];
                                 function present() {
@@ -523,7 +531,7 @@
                                     rchtype:'cors', season:season, episode:ep.number};
                                 var query = Object.keys(params).filter(function (k) { return params[k]; })
                                     .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
-                                notify('Ищу озвучки · S' + season + ' E' + ep.number);
+                                notify('Ищу HD и озвучки · S' + season + ' E' + ep.number);
                                 providers.forEach(function (provider) {
                                     jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data) {
                                         if (!current()) return;
@@ -535,7 +543,7 @@
                                                 season:season, episode:ep.number});
                                         });
                                         if (!--pending) return present();
-                                        if (!waitAll && variants.length && !grace) grace = setTimeout(present, 2200);
+                                        if (!waitAll && !grace && variants.some(function (r) { return qualityRank(r) >= 720; })) grace = setTimeout(present, 2200);
                                     }, true));
                                 });
                             }
@@ -610,9 +618,9 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 2.2 · ' + title, items, close);
+            menu('MyOnline 2.3 · ' + title, items, close);
         }
-        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.2</span></div>');
+        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.3</span></div>');
         button.on('hover:long', function () {
             generation++;
             home();
