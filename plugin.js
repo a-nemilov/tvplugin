@@ -97,6 +97,31 @@
             if (ep && Lampa.Timeline && Lampa.Timeline.render) el.find('.tea-body').append(Lampa.Timeline.render(timeline(ep)));
             list.append(control(el, id, fn));
         }
+        function updatePlugin() {
+            notify('Проверяю обновление «Буратино»…');
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', 'https://api.github.com/repos/a-nemilov/tvplugin/commits/main?ts=' + Date.now(), true);
+            xhr.timeout = 8000;
+            xhr.onerror = xhr.ontimeout = function () { notify('Не удалось проверить обновление. Проверьте сеть.'); };
+            xhr.onload = function () {
+                var sha;
+                try { sha = JSON.parse(xhr.responseText).sha; } catch (ignore) {}
+                if (xhr.status < 200 || xhr.status >= 300 || !/^[0-9a-f]{40}$/.test(sha || '')) {
+                    notify('Не удалось проверить обновление.');
+                    return;
+                }
+                var previous = '';
+                try { previous = localStorage.getItem('myonline_last_commit') || ''; } catch (ignore) {}
+                if (sha === previous) {
+                    notify('«Буратино» уже обновлён.');
+                    return;
+                }
+                try { localStorage.setItem('myonline_last_commit', sha); } catch (ignore) {}
+                notify('Обновление найдено. Перезапускаю Lampa…');
+                setTimeout(function () { window.location.reload(); }, 900);
+            };
+            xhr.send();
+        }
         function reset(message) {
             tools.empty();
             list.empty();
@@ -556,6 +581,7 @@
                     openEpisode(ep, false);
                 }, ep);
             });
+            line('Обновить плагин', 'Проверить новую версию и перезапустить Lampa', '↻', 'update', updatePlugin);
             refocus();
         }
         function openEpisode(ep, waitAll) {
@@ -610,6 +636,7 @@
                 if (ep.number) openEpisode(ep, true);
                 else startSearch();
             });
+            line('Обновить плагин', 'Проверить новую версию и перезапустить Lampa', '↻', 'update', updatePlugin);
             if (!ep.number && !streams.some(function (r) { return r.source === 'Internet Archive'; })) line('Internet Archive', 'Поиск по названию и году', '›', 'archive', search);
             refocus();
         }
