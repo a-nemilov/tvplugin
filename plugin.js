@@ -1,4 +1,4 @@
-// MyOnline 1.0 · Lampa · ES5
+// MyOnline 1.1 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -18,17 +18,18 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    function request(url, success) {
+    function request(url, success, quiet) {
         var xhr = new XMLHttpRequest();
-        notify('Загрузка…');
+        function fail(msg) { if (quiet) success(null); else notify(msg); }
+        if (!quiet) notify('Загрузка…');
         xhr.open('GET', url, true);
-        xhr.timeout = 18000;
-        xhr.onerror = xhr.ontimeout = function () { notify('Нет ответа. Проверьте сеть и доступ CORS'); };
+        xhr.timeout = quiet ? 8000 : 18000;
+        xhr.onerror = xhr.ontimeout = function () { fail('Нет ответа. Проверьте сеть и доступ CORS'); };
         xhr.onload = function () {
-            if (xhr.status !== 200) return notify('Ошибка HTTP ' + xhr.status);
+            if (xhr.status !== 200) return fail('Ошибка HTTP ' + xhr.status);
             var data;
             try { data = JSON.parse(xhr.responseText); }
-            catch (err) { return notify('Ответ не в формате JSON'); }
+            catch (err) { return fail('Ответ не в формате JSON'); }
             success(data);
         };
         xhr.send();
@@ -58,33 +59,90 @@
                 if ($.contains(document, button[0])) done(data);
             });
         }
-        function files(item, back) {
-            load(archive + 'metadata/' + enc(item.identifier), function (data) {
-                var choices = (data.files || []).filter(function (file) {
-                    return !file.private && /\.mp4$/i.test(file.name);
-                }).map(function (file) {
-                    var label = (file.height ? file.height + 'p · ' : '') + file.name;
-                    return option(label, function () {
-                        play(archive + 'download/' + enc(item.identifier) + '/' +
-                            file.name.split('/').map(enc).join('/'), item.title || title);
+        function search() {
+            var year = String(m.release_date || m.year || '').slice(0, 4);
+            if (!/^\d{4}$/.test(year)) year = '';
+            var runtime = parseFloat(m.runtime) || 0;
+            var names = [original];
+            if (title && title !== original) names.push(title);
+            var found = [], candidates = [], errors = 0;
+            function clean(s) {
+                return String(s).toLowerCase().replace(/ё/g, 'е').replace(/[\s\u2010-\u2015.,:!?'"/_()\[\]-]+/g, ' ').trim();
+            }
+            function match(d) {
+                if (!d.identifier || !d.title || (year && d.year && String(d.year) !== year)) return false;
+                var t = clean(d.title);
+                if (year && !d.year && (' ' + t + ' ').indexOf(' ' + year + ' ') < 0) return false;
+                return names.some(function (name) {
+                    var n = clean(name);
+                    if (!n || (t !== n && t.indexOf(n + ' ') !== 0)) return false;
+                    return t.slice(n.length).trim().split(' ').every(function (word) {
+                        return !word || word === year || /^(?:hd|full|4k|web|dl|dual|blu|ray|bluray|\d{3,4}p|\d+fps)$/.test(word);
                     });
                 });
-                if (!choices.length) return notify('Нет доступных MP4');
-                menu('Файл и качество', choices, back);
-            });
-        }
-        function search(name) {
-            var q = 'mediatype:movies AND title:"' + name.replace(/["\\]/g, ' ') + '" AND format:"MPEG4"';
-            load(archive + 'advancedsearch.php?q=' + enc(q) +
-                '&fl[]=identifier&fl[]=title&rows=20&output=json', function (data) {
-                var docs = data.response && data.response.docs;
-                if (!docs || !docs.length) return notify('В Internet Archive совпадений нет');
-                function results() {
-                    menu('Internet Archive · ' + name, docs.map(function (doc) {
-                        return option(doc.title || doc.identifier, function () { files(doc, results); });
-                    }), home);
+            }
+            function parse(data, id) {
+                var meta = data.metadata || {};
+                if (meta['access-restricted-item'] === 'true' || !Array.isArray(data.files)) return;
+                data.files.forEach(function (f) {
+                    var seconds = Number(f.length);
+                    if (!seconds || f.private || !/\.mp4$/i.test(f.name) ||
+                        /trailer|sample|preview|extras|трейлер/i.test(f.name)) return;
+                    if (runtime ? Math.abs(seconds / 60 - runtime) > Math.max(1, runtime * 0.06) : seconds < 3600) return;
+                    var lang = String(meta.language || '').toLowerCase();
+                    var label = {eng:'англ.', en:'англ.', ru:'рус.', rus:'рус.'}[lang] || 'язык не указан';
+                    var h = Number(f.height) || 0;
+                    found.push({
+                        height: h, seconds: seconds, id: id, lang: label,
+                        url: archive + 'download/' + enc(id) + '/' + f.name.split('/').map(enc).join('/')
+                    });
+                });
+            }
+            function show() {
+                if (!found.length) return notify(errors ? 'Не все записи доступны. Повторите поиск' : 'Подходящих полных версий в архиве нет');
+                var items = [], seen = {};
+                found.sort(function (a, b) { return b.height - a.height; });
+                found.forEach(function (v) {
+                    var k = v.id + ':' + v.height + ':' + Math.round(v.seconds);
+                    if (seen[k] || items.length >= 6) return;
+                    seen[k] = true;
+                    var label = (v.height ? v.height + 'p' : 'MP4') + ' · ' + Math.round(v.seconds / 60) + ' мин · ' + v.lang;
+                    items.push(option(label, function () { play(v.url, title); }));
+                });
+                menu(title + ' ' + year + ' · Internet Archive', items, home);
+            }
+            function batch(list, address, consume, next) {
+                var cursor = 0, pending = list.length;
+                if (!pending) return next();
+                function worker() {
+                    if (cursor >= list.length) return;
+                    var item = list[cursor++];
+                    request(address(item), function (data) {
+                        if (!$.contains(document, button[0])) return;
+                        if (data) consume(data, item);
+                        else errors++;
+                        if (--pending) worker();
+                        else next();
+                    }, true);
                 }
-                results();
+                for (var i = 0; i < Math.min(3, list.length); i++) worker();
+            }
+            close();
+            notify('Проверяю название, год и длительность…');
+            batch(names, function (name) {
+                var q = 'mediatype:movies AND title:"' + name.replace(/["\\]/g, ' ') + '" AND format:"MPEG4"';
+                if (year) q += ' AND (year:' + year + ' OR title:' + year + ')';
+                return archive + 'advancedsearch.php?q=' + enc(q) +
+                    '&fl[]=identifier&fl[]=title&fl[]=year&sort[]=downloads%20desc&rows=100&output=json';
+            }, function (data) {
+                if (!data.response || !Array.isArray(data.response.docs)) { errors++; return; }
+                data.response.docs.forEach(function (d) {
+                    if (!match(d) || candidates.indexOf(d.identifier) >= 0) return;
+                    if (year && clean(d.title).indexOf(year) >= 0) candidates.unshift(d.identifier);
+                    else candidates.push(d.identifier);
+                });
+            }, function () {
+                batch(candidates.slice(0, 9), function (id) { return archive + 'metadata/' + enc(id); }, parse, show);
             });
         }
         function edit(storage, label, start) {
@@ -130,13 +188,13 @@
             });
         }
         function home() {
-            var items = [option('Internet Archive · ' + original, function () { search(original); })];
-            if (original !== title) items.push(option('Internet Archive · ' + title, function () { search(title); }));
+            var items = [];
+            if (type === 'movie') items.push(option('Найти фильм · Internet Archive', search));
             var url = Lampa.Storage.get(catalogKey, '');
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline · ' + type + ' ' + (m.id || ''), items, close);
+            menu('MyOnline 1.1 · ' + title, items, close);
         }
         var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline</span></div>');
         button.on('hover:enter', home);
