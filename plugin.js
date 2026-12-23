@@ -1,4 +1,4 @@
-// Буратино 3.12 · Lampa · ES5
+// Буратино 3.13 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.12';
+    var brand = 'Буратино 3.13';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -50,6 +50,7 @@
         '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 2.85em;min-height:2.85em;box-sizing:border-box;padding:0;font-size:1.25em}.tea-refresh .tea-loader{display:block}',
         '.tea-list{flex:1;min-width:0;height:100%;overflow:auto;padding:0 .25em 2em;box-sizing:border-box;scrollbar-width:none}.tea-list::-webkit-scrollbar{display:none}',
         '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:#202c30;cursor:pointer;min-height:2.5em}',
+        '.tea-tool[data-tea="source"],.tea-tool[data-tea="voice"],.tea-tool[data-tea="quality"]{flex:0 1 auto;max-width:33%}.tea-tool[data-tea="retry"],.tea-refresh{margin-left:auto}.tea-line.tea-stream{min-height:0;padding:.38em .7em;margin-bottom:.26em}.tea-stream .tea-caption{margin-top:0;font-size:.78em}.tea-stream .tea-name{font-size:1em}',
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
@@ -146,6 +147,7 @@
                     picture(ep.still, 'w300', 'tea-still', el);
                 }
             }
+            if (id.indexOf('stream') === 0) el.addClass('tea-stream');
             list.append(control(el, id, fn));
         }
         function updatePlugin() {
@@ -619,9 +621,9 @@
             Lampa.Player.playlist(playlist);
             Lampa.Player.play(first);
         }
-        function options(label, values, callback, selected) {
+        function options(label, values, callback, selected, format) {
             menu(label, values.map(function (v) {
-                var item = option(v, function () {
+                var item = option(format ? format(v) : v, function () {
                     callback(v);
                     close();
                 });
@@ -710,10 +712,23 @@
             focusKey = 'first';
             draw();
         }
+        function voiceLabel(voice) {
+            var text = voice || 'Основная';
+            text = text.replace(/^\s*\(RU\)\s*/i, '');
+            var prefix = /^(MVO|МВО|DUB|Дубляж)\s*\|\s*(.+)$/i.exec(text);
+            if (!prefix) return {name:text, kind:''};
+            return {name:prefix[2], kind:/^(MVO|МВО)$/i.test(prefix[1]) ? 'многоголосый' : 'дубляж'};
+        }
+        function isFavorite(row) {
+            return pref.voice === row.voice && pref.quality === qLabel(row) && pref.source === row.source;
+        }
+        function displayOrder(a, b) {
+            return Number(isFavorite(b)) - Number(isFavorite(a)) || qualityRank(b) - qualityRank(a);
+        }
         function draw() {
             reset();
             var ep = currentEp;
-            if (ep.number) seasonTool();
+            if (ep.number) showEpisodeNote(ep);
             button.find('.tea-summary').text([year, ep.number ? 'Сезон ' + ep.season + '  ·  Серия ' + ep.number : 'Фильм',
                 ep.name || ''].filter(Boolean).join('  ·  '));
             function value(r, k) { return k === 'quality' ? qLabel(r) : r[k] || 'Основная'; }
@@ -726,19 +741,29 @@
                 });
                 if (values.length < 2) return;
                 var selected = filters[field] || 'Все';
-                tool(label, selected, field, function () {
+                var filter = $('<div class="selector tea-tool"></div>').text(label + ': ' + (field === 'voice' ? voiceLabel(selected).name : selected) + ' ▾');
+                tools.append(control(filter, field, function () {
                     options(label, values, function (v) {
                         filters[field] = v === 'Все' ? '' : v;
                         fields.slice(index + 1).forEach(function (k) { filters[k] = ''; });
                         draw();
-                    }, selected);
-                });
+                    }, selected, field === 'voice' ? function (v) { return voiceLabel(v).name; } : null);
+                }));
                 if (filters[field]) visible = visible.filter(function (r) { return value(r, field) === filters[field]; });
             });
-            visible.forEach(function (r, i) {
-                var favorite = pref.voice === r.voice && pref.quality === qLabel(r) && pref.source === r.source;
-                line(r.voice || 'Основная', r.source + (favorite ? '  ·  Ваш выбор' : ''), qLabel(r) + '  ▷',
-                    'stream' + i, function () { launch(r); }, i === 0 ? ep : null);
+            var groups = Object.create(null);
+            visible.slice().sort(displayOrder).forEach(function (r) {
+                var key = JSON.stringify([r.source, r.voice || 'Основная']);
+                if (!groups[key]) groups[key] = {row:r, qualities:[]};
+                var labels = groups[key].qualities, quality = qLabel(r);
+                if (labels.indexOf(quality) === -1) labels.push(quality);
+            });
+            Object.keys(groups).forEach(function (key, i) {
+                var group = groups[key], r = group.row, voice = voiceLabel(r.voice);
+                var caption = [r.source, voice.kind, isFavorite(r) ? 'Ваш выбор' : ''].filter(Boolean).join(' · ');
+                var quality = qLabel(r) + (group.qualities.length > 1 ? ' +' : '');
+                line(voice.name, caption, quality + '  ▷', 'stream' + i,
+                    function () { launch(r); }, i === 0 && ep.number ? ep : null);
             });
             if (!visible.length) list.append($('<div class="tea-status">').text('Нет доступных вариантов. Повторите поиск.'));
             refreshButton(function () {
