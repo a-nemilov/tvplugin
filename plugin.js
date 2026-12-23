@@ -606,7 +606,7 @@
                     if (!--pending) finish();
                 }
                 var timer = setTimeout(finish, 16000);
-                notify('Андрей, пойдём пить чай…');
+                notify('А, пойдем пить чай…');
                 try { extraSources(m, collect); } catch (err) { collect([]); }
                 if (m.original_language && m.original_language !== 'ja' && m.original_language !== 'zh') collect([]);
                 else try { animeSources(m, collect); } catch (err) { collect([]); }
