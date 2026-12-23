@@ -1,4 +1,4 @@
-// MyOnline 1.2 · Lampa · ES5
+// MyOnline 1.3 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -105,32 +105,106 @@
             var personal = [];
             function show() {
                 if (--remaining || token !== generation || !$.contains(document, button[0])) return;
-                var items = [], seen = {}, urls = {}, count = 0;
-                function add(label, url) {
-                    if (urls[url]) return;
-                    urls[url] = true;
-                    items.push(option(label, function () { play(url, title); }));
+                var heading = title + (year ? ' (' + year + ')' : '');
+                var groups = [], urls = {}, seen = {};
+                function row(name, detail, action) {
+                    var entry = option(name, action);
+                    entry.subtitle = String(detail).replace(/[<>]/g, '');
+                    return entry;
+                }
+                function group(name, variants) {
+                    if (!variants.length) return;
+                    groups.push(row(name, variants.map(function (v) { return v.quality; })
+                        .filter(function (q, i, a) { return a.indexOf(q) === i; }).join(' · '), function () {
+                        menu(heading + ' · ' + name, variants.map(function (v) {
+                            return row(v.quality + ' · ' + v.voice, v.detail, function () {
+                                play(v.url, heading);
+                            });
+                        }), sources);
+                    }));
+                }
+                function sources() {
+                    if (token !== generation || !$.contains(document, button[0])) return;
+                    menu(heading, groups.concat([
+                        row('Повторить поиск', 'Заново проверить источники', search),
+                        row('Настройки', 'Личный каталог и прямая ссылка', home)
+                    ]), close);
                 }
                 personal.sort(function (a, b) {
                     return (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0);
-                }).forEach(function (r) {
-                    add([r.voice || 'Мой каталог', r.quality || 'Авто'].join(' · '), r.url);
                 });
+                group('Мой каталог', personal.filter(function (r) {
+                    if (urls[r.url]) return false;
+                    urls[r.url] = true;
+                    return true;
+                }).map(function (r) {
+                    return { quality: r.quality || 'Авто', voice: r.voice || 'Без метки', detail: heading, url: r.url };
+                }));
                 var saved = Lampa.Storage.get(key, '');
-                if (/^https?:\/\/\S+$/i.test(saved)) add('Сохранённое видео', saved);
+                if (/^https?:\/\/\S+$/i.test(saved) && !urls[saved]) {
+                    groups.push(row('Сохранённое видео', heading, function () { play(saved, heading); }));
+                }
                 found.sort(function (a, b) {
                     return b.height - a.height || a.url.localeCompare(b.url);
                 });
-                found.forEach(function (v) {
-                    var k = v.height + ':' + Math.round(v.seconds / 60) + ':' + v.lang;
-                    if (seen[k] || urls[v.url] || count >= 6) return;
+                var queue = found.filter(function (v) {
+                    var k = v.id + ':' + v.height + ':' + Math.round(v.seconds / 60);
+                    if (seen[k] || urls[v.url]) return false;
                     seen[k] = true;
-                    count++;
-                    add((v.height ? v.height + 'p' : 'MP4') + ' · ' + Math.round(v.seconds / 60) +
-                        ' мин · ' + v.lang + ' · Archive', v.url);
-                });
-                if (!items.length) return notify(errors ? 'Не все записи доступны. Повторите поиск' : 'Подходящих версий фильма нет');
-                menu(title + (year ? ' (' + year + ')' : ''), items, close);
+                    return true;
+                }).slice(0, 6);
+                if (!queue.length) {
+                    notify(errors ? 'Архив ответил не полностью' : 'В архиве подходящих версий нет');
+                    return sources();
+                }
+                groups.push(row('Internet Archive', 'Проверить воспроизведение и выбрать качество', function () {
+                    close();
+                    notify('Проверяю первый кадр на устройстве…');
+                    var ready = [], index = 0, pending = queue.length;
+                    function next() {
+                        if (index >= queue.length || token !== generation) return;
+                        var file = queue[index++];
+                        var video = document.createElement('video'), done = false;
+                        var timer = setTimeout(function () { finish(false); }, 20000);
+                        function finish(ok) {
+                            if (done) return;
+                            done = true;
+                            clearTimeout(timer);
+                            var height = video.videoHeight || file.height;
+                            video.onloadeddata = video.onerror = null;
+                            video.removeAttribute('src');
+                            video.load();
+                            if (token !== generation || !$.contains(document, button[0])) return;
+                            if (ok) ready.push({ height: height, file: file });
+                            if (--pending) return next();
+                            if (!ready.length) {
+                                notify('Не удалось загрузить первый кадр. Проверьте сеть или выберите другой источник');
+                                return sources();
+                            }
+                            ready.sort(function (a, b) { return b.height - a.height; });
+                            var choices = [], keys = {};
+                            ready.forEach(function (v) {
+                                var f = v.file, minutes = Math.round(f.seconds / 60);
+                                var key = v.height + ':' + minutes + ':' + f.lang;
+                                if (keys[key]) return;
+                                keys[key] = true;
+                                choices.push(row('Смотреть · ' + (v.height ? v.height + 'p' : 'MP4'),
+                                    minutes + ' мин · ' + f.lang + ' · Internet Archive',
+                                    function () { play(f.url, heading); }));
+                            });
+                            menu(heading, choices, sources);
+                        }
+                        video.muted = true;
+                        video.preload = 'auto';
+                        video.onloadeddata = function () { finish(video.videoWidth > 0); };
+                        video.onerror = function () { finish(false); };
+                        video.src = file.url;
+                        video.load();
+                    }
+                    next();
+                    next();
+                }));
+                sources();
             }
             if (catalogUrl) request(catalogUrl, function (rows) {
                 if (!Array.isArray(rows)) errors++;
@@ -223,7 +297,7 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 1.2 · ' + title, items, close);
+            menu('MyOnline 1.3 · ' + title, items, close);
         }
         var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline</span></div>');
         button.on('hover:long', function () {
