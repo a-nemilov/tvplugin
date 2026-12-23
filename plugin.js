@@ -1,4 +1,4 @@
-// MyOnline 1.1 · Lampa · ES5
+// MyOnline 1.2 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -59,7 +59,9 @@
                 if ($.contains(document, button[0])) done(data);
             });
         }
+        var generation = 0;
         function search() {
+            var token = ++generation;
             var year = String(m.release_date || m.year || '').slice(0, 4);
             if (!/^\d{4}$/.test(year)) year = '';
             var runtime = parseFloat(m.runtime) || 0;
@@ -98,19 +100,46 @@
                     });
                 });
             }
+            var catalogUrl = Lampa.Storage.get(catalogKey, '');
+            var remaining = catalogUrl ? 2 : 1;
+            var personal = [];
             function show() {
-                if (!found.length) return notify(errors ? 'Не все записи доступны. Повторите поиск' : 'Подходящих полных версий в архиве нет');
-                var items = [], seen = {};
-                found.sort(function (a, b) { return b.height - a.height; });
-                found.forEach(function (v) {
-                    var k = v.id + ':' + v.height + ':' + Math.round(v.seconds);
-                    if (seen[k] || items.length >= 6) return;
-                    seen[k] = true;
-                    var label = (v.height ? v.height + 'p' : 'MP4') + ' · ' + Math.round(v.seconds / 60) + ' мин · ' + v.lang;
-                    items.push(option(label, function () { play(v.url, title); }));
+                if (--remaining || token !== generation || !$.contains(document, button[0])) return;
+                var items = [], seen = {}, urls = {}, count = 0;
+                function add(label, url) {
+                    if (urls[url]) return;
+                    urls[url] = true;
+                    items.push(option(label, function () { play(url, title); }));
+                }
+                personal.sort(function (a, b) {
+                    return (parseInt(b.quality, 10) || 0) - (parseInt(a.quality, 10) || 0);
+                }).forEach(function (r) {
+                    add([r.voice || 'Мой каталог', r.quality || 'Авто'].join(' · '), r.url);
                 });
-                menu(title + ' ' + year + ' · Internet Archive', items, home);
+                var saved = Lampa.Storage.get(key, '');
+                if (/^https?:\/\/\S+$/i.test(saved)) add('Сохранённое видео', saved);
+                found.sort(function (a, b) {
+                    return b.height - a.height || a.url.localeCompare(b.url);
+                });
+                found.forEach(function (v) {
+                    var k = v.height + ':' + Math.round(v.seconds / 60) + ':' + v.lang;
+                    if (seen[k] || urls[v.url] || count >= 6) return;
+                    seen[k] = true;
+                    count++;
+                    add((v.height ? v.height + 'p' : 'MP4') + ' · ' + Math.round(v.seconds / 60) +
+                        ' мин · ' + v.lang + ' · Archive', v.url);
+                });
+                if (!items.length) return notify(errors ? 'Не все записи доступны. Повторите поиск' : 'Подходящих версий фильма нет');
+                menu(title + (year ? ' (' + year + ')' : ''), items, close);
             }
+            if (catalogUrl) request(catalogUrl, function (rows) {
+                if (!Array.isArray(rows)) errors++;
+                else personal = rows.filter(function (r) {
+                    return r && r.type === 'movie' && m.id && String(r.id) === String(m.id) &&
+                        /^https?:\/\/\S+$/i.test(r.url);
+                });
+                show();
+            }, true);
             function batch(list, address, consume, next) {
                 var cursor = 0, pending = list.length;
                 if (!pending) return next();
@@ -118,7 +147,7 @@
                     if (cursor >= list.length) return;
                     var item = list[cursor++];
                     request(address(item), function (data) {
-                        if (!$.contains(document, button[0])) return;
+                        if (token !== generation || !$.contains(document, button[0])) return;
                         if (data) consume(data, item);
                         else errors++;
                         if (--pending) worker();
@@ -194,10 +223,19 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 1.1 · ' + title, items, close);
+            menu('MyOnline 1.2 · ' + title, items, close);
         }
         var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline</span></div>');
-        button.on('hover:enter', home);
+        button.on('hover:long', function () {
+            generation++;
+            home();
+        });
+        button.on('hover:enter', function () {
+            if (type === 'movie') return search();
+            var url = Lampa.Storage.get(catalogKey, '');
+            if (url) catalog(url);
+            else home();
+        });
         var anchor = root.find('.view--torrent').first();
         if (!anchor.length) anchor = root.find('.full-start__button').first();
         anchor.after(button);
