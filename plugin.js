@@ -1,4 +1,4 @@
-// MyOnline 1.3 · Lampa · ES5
+// MyOnline 1.4 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -74,7 +74,7 @@
             function match(d) {
                 if (!d.identifier || !d.title || (year && d.year && String(d.year) !== year)) return false;
                 var t = clean(d.title);
-                if (year && !d.year && (' ' + t + ' ').indexOf(' ' + year + ' ') < 0) return false;
+                if (year && !d.year && !(runtime && names.some(function (name) { return clean(name) === t; })) && (' ' + t + ' ').indexOf(' ' + year + ' ') < 0) return false;
                 return names.some(function (name) {
                     var n = clean(name);
                     if (!n || (t !== n && t.indexOf(n + ' ') !== 0)) return false;
@@ -88,6 +88,8 @@
                 if (meta['access-restricted-item'] === 'true' || !Array.isArray(data.files)) return;
                 data.files.forEach(function (f) {
                     var seconds = Number(f.length);
+                    // Both Archive mirrors identify this non-MP4 payload as MPEG4.
+                    if (f.sha1 === 'ff5b49a86c3067121d27c3157a0a080c3f315c82') return;
                     if (!seconds || f.private || !/\.mp4$/i.test(f.name) ||
                         /trailer|sample|preview|extras|трейлер/i.test(f.name)) return;
                     if (runtime ? Math.abs(seconds / 60 - runtime) > Math.max(1, runtime * 0.06) : seconds < 3600) return;
@@ -159,7 +161,7 @@
                 }
                 groups.push(row('Internet Archive', 'Проверить воспроизведение и выбрать качество', function () {
                     close();
-                    notify('Проверяю первый кадр на устройстве…');
+                    notify('Проверяю запуск видео на устройстве…');
                     var ready = [], index = 0, pending = queue.length;
                     function next() {
                         if (index >= queue.length || token !== generation) return;
@@ -171,14 +173,15 @@
                             done = true;
                             clearTimeout(timer);
                             var height = video.videoHeight || file.height;
-                            video.onloadeddata = video.onerror = null;
+                            video.ontimeupdate = video.onerror = null;
+                            video.pause();
                             video.removeAttribute('src');
                             video.load();
                             if (token !== generation || !$.contains(document, button[0])) return;
                             if (ok) ready.push({ height: height, file: file });
                             if (--pending) return next();
                             if (!ready.length) {
-                                notify('Не удалось загрузить первый кадр. Проверьте сеть или выберите другой источник');
+                                notify('Не удалось запустить видео. Проверьте сеть или выберите другой источник');
                                 return sources();
                             }
                             ready.sort(function (a, b) { return b.height - a.height; });
@@ -188,7 +191,7 @@
                                 var key = v.height + ':' + minutes + ':' + f.lang;
                                 if (keys[key]) return;
                                 keys[key] = true;
-                                choices.push(row('Смотреть · ' + (v.height ? v.height + 'p' : 'MP4'),
+                                choices.push(row(title + ' · ' + (v.height ? v.height + 'p' : 'MP4'),
                                     minutes + ' мин · ' + f.lang + ' · Internet Archive',
                                     function () { play(f.url, heading); }));
                             });
@@ -196,10 +199,19 @@
                         }
                         video.muted = true;
                         video.preload = 'auto';
-                        video.onloadeddata = function () { finish(video.videoWidth > 0); };
+                        video.ontimeupdate = function () {
+                            if (video.currentTime >= 0.3 && video.videoWidth > 0) finish(true);
+                        };
                         video.onerror = function () { finish(false); };
+                        video.setAttribute('playsinline', '');
                         video.src = file.url;
-                        video.load();
+                        var started = video.play();
+                        if (started && started.catch) started.catch(function (err) {
+                            if (!done && err.name === 'NotAllowedError') {
+                                notify('Автопроверка заблокирована браузером');
+                            }
+                            finish(false);
+                        });
                     }
                     next();
                     next();
@@ -234,7 +246,7 @@
             notify('Проверяю название, год и длительность…');
             batch(names, function (name) {
                 var q = 'mediatype:movies AND title:"' + name.replace(/["\\]/g, ' ') + '" AND format:"MPEG4"';
-                if (year) q += ' AND (year:' + year + ' OR title:' + year + ')';
+                if (year && !runtime) q += ' AND (year:' + year + ' OR title:' + year + ')';
                 return archive + 'advancedsearch.php?q=' + enc(q) +
                     '&fl[]=identifier&fl[]=title&fl[]=year&sort[]=downloads%20desc&rows=100&output=json';
             }, function (data) {
@@ -297,7 +309,7 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 1.3 · ' + title, items, close);
+            menu('MyOnline 1.4 · ' + title, items, close);
         }
         var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline</span></div>');
         button.on('hover:long', function () {
