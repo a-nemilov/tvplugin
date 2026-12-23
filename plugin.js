@@ -1,4 +1,4 @@
-// Буратино 3.11 · Lampa · ES5
+// Буратино 3.12 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.11';
+    var brand = 'Буратино 3.12';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -49,13 +49,13 @@
         '.tea-tool strong{font-size:1.04em}.tea-label{font-size:.78em;margin-bottom:.18em}.tea-label:after{content:"▾";float:right}',
         '.tea-layout{flex:1;min-height:0;align-items:flex-start}.tea-side{flex:0 0 17%;margin-right:1.5em;max-height:100%;overflow:auto}.tea-poster{display:block;width:100%;max-height:52vh;border-radius:.68em;object-fit:cover}.tea-service,.tea-refresh{padding:.5em .7em;border-radius:.55em;background:#273337;cursor:pointer;text-align:center}.tea-service{margin-top:.55em;font-size:.85em}.tea-refresh{display:flex;align-items:center;justify-content:center;flex:0 0 2.85em;min-height:2.85em;box-sizing:border-box;padding:0;font-size:1.25em}.tea-refresh .tea-loader{display:block}',
         '.tea-list{flex:1;min-width:0;height:100%;overflow:auto;padding:0 .25em 2em;box-sizing:border-box;scrollbar-width:none}.tea-list::-webkit-scrollbar{display:none}',
-        '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:rgba(32,44,48,.94);cursor:pointer;min-height:2.5em}',
+        '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:#202c30;cursor:pointer;min-height:2.5em}',
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
-        '.tea-room .tea-shade{background:linear-gradient(90deg,#0b1316 0%,rgba(11,19,22,.88) 65%,rgba(11,19,22,.75)),linear-gradient(0deg,#0b1316,transparent)}',
-        '.tea-tool[data-tea="season"]{flex:0 0 auto;min-width:6em}.tea-watched{opacity:.52}.tea-watched.focus{opacity:1}.tea-still{width:6em;height:3.4em;object-fit:cover;border-radius:.3em;margin-right:.8em}.tea-side-note{font-size:.8em;margin-top:.7em;color:#c7d1d2}.tea-synopsis{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tea-room .focus .time-line>div{background:#304245!important}',
-        '.tea-status{padding:1em 0;color:#e0e9e8;display:flex;align-items:center;gap:.7em}.tea-loader{width:1.15em;height:1.15em;border:.14em solid rgba(246,215,153,.3);border-top-color:#f6d799;border-radius:50%;animation:tea-spin .8s linear infinite;flex:0 0 auto}@keyframes tea-spin{to{transform:rotate(360deg)}}.tea-tool:first-child{flex:1}'
+        '.tea-room .tea-shade{background:linear-gradient(90deg,#0b1316 0%,rgba(11,19,22,.97) 65%,rgba(11,19,22,.91)),linear-gradient(0deg,#0b1316,transparent)}',
+        '.tea-tool[data-tea="season"]{flex:0 0 auto;width:auto}.tea-room .tea-line.tea-watched:not(.focus){opacity:.5!important}.tea-room .tea-line.tea-watched.focus{opacity:1}.tea-still{width:6em;height:3.4em;object-fit:cover;border-radius:.3em;margin-right:.8em}.tea-side-note{font-size:.8em;margin-top:.7em;color:#c7d1d2}.tea-synopsis{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tea-room .focus .time-line>div{background:#304245!important}',
+        '.tea-status{padding:1em 0;color:#e0e9e8;display:flex;align-items:center;gap:.7em}.tea-loader{width:1.15em;height:1.15em;border:.14em solid rgba(246,215,153,.3);border-top-color:#f6d799;border-radius:50%;animation:tea-spin .8s linear infinite;flex:0 0 auto}@keyframes tea-spin{to{transform:rotate(360deg)}}'
     ].join('\n');
     $('<style>').text(teaStyles).appendTo('head');
     function attach(e) {
@@ -91,14 +91,37 @@
             Lampa.Controller.collectionSet(button);
             Lampa.Controller.collectionFocus(selected, button);
         }
+        function alignList(row) {
+            var viewport = list[0], bounds = viewport.getBoundingClientRect();
+            var first = viewport.firstElementChild;
+            if (!first || !viewport.clientHeight) return;
+            var current = row.getBoundingClientRect();
+            if (current.bottom > bounds.bottom) {
+                first = row;
+                while (first.previousElementSibling &&
+                    current.bottom - first.previousElementSibling.getBoundingClientRect().top <= viewport.clientHeight) {
+                    first = first.previousElementSibling;
+                }
+            } else if (current.top < bounds.top) {
+                first = row;
+            } else {
+                while (first !== row && first.getBoundingClientRect().top < bounds.top - 1)
+                    first = first.nextElementSibling;
+            }
+            var position = Math.max(0, viewport.scrollTop + first.getBoundingClientRect().top - bounds.top);
+            var deficit = Math.ceil(position - (viewport.scrollHeight - viewport.clientHeight));
+            if (deficit > 0) {
+                var padding = parseFloat(window.getComputedStyle(viewport).paddingBottom) || 0;
+                viewport.style.paddingBottom = (padding + deficit) + 'px';
+            }
+            viewport.scrollTop = position;
+        }
         function control(el, id, fn) {
             el.attr('data-tea', id).on('hover:focus', function () {
                 focusKey = id;
                 if (this.parentNode !== list[0]) return;
                 if (typeof el.data('episode') === 'object') showEpisodeNote(el.data('episode'));
-                var top = this.getBoundingClientRect(), bounds = list[0].getBoundingClientRect();
-                if (top.top < bounds.top) list[0].scrollTop += top.top - bounds.top;
-                if (top.bottom > bounds.bottom) list[0].scrollTop += top.bottom - bounds.bottom;
+                alignList(this);
             }).on('hover:enter', fn);
             return el;
         }
@@ -108,13 +131,13 @@
             el.find('strong').text(value);
             tools.append(control(el, id, fn));
         }
-        function line(name, caption, tag, id, fn, ep) {
+        function line(name, caption, tag, id, fn, ep, progress) {
             var el = $('<div class="selector tea-line"><div class="tea-body"><div class="tea-name"></div><div class="tea-caption"></div></div><div class="tea-tail"></div></div>');
             el.find('.tea-name').text(name);
             el.find('.tea-caption').text(caption);
             el.find('.tea-tail').text(tag);
             if (ep) {
-                var progress = timeline(ep);
+                progress = progress || timeline(ep);
                 if (progress.percent > 0 && progress.percent < 90 && Lampa.Timeline.render)
                     el.find('.tea-body').append(Lampa.Timeline.render(progress));
                 if (id.indexOf('ep') === 0) {
@@ -153,7 +176,7 @@
         function reset(message) {
             tools.empty();
             button.find('.tea-count,.tea-synopsis').empty();
-            list.empty();
+            list.empty().css('padding-bottom', '');
         }
         function loading(message) {
             reset();
@@ -607,9 +630,10 @@
             }), close);
         }
         function seasonTool() {
-            tool('Сезон', String(season), 'season', function () {
+            var seasonButton = $('<div class="selector tea-tool"></div>').text('Сезон ' + season + ' ▾');
+            tools.append(control(seasonButton, 'season', function () {
                 options('Сезон', seasonIds, function (id) { season = +id; focusKey = 'first'; showEpisodes(); });
-            });
+            }));
         }
         var seasonMetadata = {};
         function showEpisodeNote(ep) {
@@ -640,7 +664,7 @@
             mode = 'episodes';
             reset();
             seasonTool();
-            var episodes = seasons[season], watched = 0;
+            var episodes = seasons[season];
             if (focusKey === 'first') {
                 var next = episodes.filter(function (ep) {
                     var percent = timeline(ep).percent || 0;
@@ -652,16 +676,16 @@
             episodes.forEach(function (ep) {
                 var known = cache[ep.season + '-' + ep.number];
                 var best = known && known.rows.length ? sorted(known.rows, pref)[0] : null;
-                var progress = timeline(ep).percent || 0;
-                if (progress >= 90) watched++;
+                var state = timeline(ep);
+                var progress = state.percent || 0;
                 var details = [ep.runtime ? ep.runtime + ' мин' : '', best ? qLabel(best) + ' · ' + best.voice : '',
                     progress > 0 && progress < 90 ? Math.floor(progress) + '% · продолжить' : ''];
                 line(ep.number + '. ' + (ep.name || 'Серия ' + ep.number), details.filter(Boolean).join(' · '),
                     progress >= 90 ? '✓' : '›', 'ep' + ep.number, function () {
                         openEpisode(ep, false);
-                    }, ep);
+                    }, ep, state);
             });
-            button.find('.tea-count').text('Просмотрено ' + watched + ' из ' + episodes.length);
+            button.find('.tea-count').text('Просмотрено ' + list.find('.tea-watched').length + ' из ' + episodes.length);
             refocus();
             loadSeasonMetadata(season);
         }
