@@ -1,4 +1,4 @@
-// Буратино 3.14 · Lampa · ES5
+// Буратино 3.15 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.14';
+    var brand = 'Буратино 3.15';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -52,11 +52,12 @@
         '.tea-line{padding:.82em 1em;margin-bottom:.45em;border-radius:.55em;background:#202c30;cursor:pointer;min-height:2.5em}',
         '.tea-tool[data-tea="source"],.tea-tool[data-tea="voice"],.tea-tool[data-tea="quality"]{flex:0 1 auto;max-width:33%}.tea-tool[data-tea="retry"],.tea-refresh{margin-left:auto}.tea-line.tea-stream{min-height:0;padding:.38em .7em;margin-bottom:.26em}.tea-stream .tea-caption{margin-top:0;font-size:.78em}.tea-stream .tea-name{font-size:1em}',
         '.tea-tools .tea-compact{display:flex;align-items:center;box-sizing:border-box;height:2.4em;min-height:0;padding:0 .95em;line-height:1;white-space:nowrap}.tea-compact .tea-filter-text{min-width:0;overflow:hidden;text-overflow:ellipsis}.tea-compact .tea-filter-arrow{flex:none;margin-left:.5em}.tea-room .tea-filter-active:not(.focus){background:#394744;box-shadow:inset 0 0 0 1px #b59b63;color:#ffe5ad}',
+        '.tea-tools.tea-season-tools{margin:1.15em 0}.tea-tools .tea-gear{margin-left:auto}.tea-tools .tea-refresh+.tea-gear{margin-left:.4em}.tea-layout{align-items:flex-start}.tea-side{padding-top:0}',
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
         '.tea-room .tea-shade{background:linear-gradient(90deg,#0b1316 0%,rgba(11,19,22,.97) 65%,rgba(11,19,22,.91)),linear-gradient(0deg,#0b1316,transparent)}',
-        '.tea-tool[data-tea="season"]{flex:0 0 auto;width:auto}.tea-room .tea-line.tea-watched:not(.focus){opacity:.5!important}.tea-room .tea-line.tea-watched.focus{opacity:1}.tea-still{width:6em;height:3.4em;object-fit:cover;border-radius:.3em;margin-right:.8em}.tea-side-note{font-size:.8em;margin-top:.7em;color:#c7d1d2}.tea-synopsis{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tea-room .focus .time-line>div{background:#304245!important}',
+        '.tea-tool[data-tea="season"]{flex:0 0 auto;width:auto}.tea-room .tea-line.tea-watched{opacity:.5!important}.tea-room .tea-line.tea-watched.focus{opacity:.8!important}.tea-still{width:6em;height:3.4em;object-fit:cover;border-radius:.3em;margin-right:.8em}.tea-side-note{font-size:.8em;margin-top:.7em;color:#c7d1d2}.tea-synopsis{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tea-room .focus .time-line>div{background:#304245!important}',
         '.tea-status{padding:1em 0;color:#e0e9e8;display:flex;align-items:center;gap:.7em}.tea-loader{width:1.15em;height:1.15em;border:.14em solid rgba(246,215,153,.3);border-top-color:#f6d799;border-radius:50%;animation:tea-spin .8s linear infinite;flex:0 0 auto}@keyframes tea-spin{to{transform:rotate(360deg)}}'
     ].join('\n');
     $('<style>').text(teaStyles).appendTo('head');
@@ -89,7 +90,7 @@
         }
         function refocus() {
             if (!running || !alive) return;
-            var selected = button.find('[data-tea="' + focusKey + '"]')[0] || list.find('.selector')[0] || tools.find('.selector')[0] || button.find('.tea-service')[0];
+            var selected = button.find('[data-tea="' + focusKey + '"]')[0] || list.find('.selector')[0] || tools.find('.selector')[0] ;
             Lampa.Controller.collectionSet(button);
             Lampa.Controller.collectionFocus(selected, button);
         }
@@ -150,6 +151,7 @@
             }
             if (id.indexOf('stream') === 0) el.addClass('tea-stream');
             list.append(control(el, id, fn));
+            return el;
         }
         function updatePlugin() {
             notify('Проверяю обновление «Буратино»…');
@@ -177,7 +179,7 @@
             xhr.send();
         }
         function reset(message) {
-            tools.empty();
+            tools.removeClass('tea-season-tools').empty().append(control($('<div class="selector tea-refresh tea-gear" title="Настройки" aria-label="Настройки">⚙</div>'), 'service', serviceMenu));
             button.find('.tea-count,.tea-synopsis').empty();
             list.empty().css('padding-bottom', '');
         }
@@ -185,7 +187,7 @@
             reset();
             var status = $('<div class="tea-status"><span class="tea-loader"></span><span></span></div>');
             status.find('span').last().text(message);
-            tools.append($('<div class="tea-refresh" aria-hidden="true"><span class="tea-loader"></span></div>'));
+            tools.find('.tea-gear').before($('<div class="tea-refresh" aria-hidden="true"><span class="tea-loader"></span></div>'));
             status.find('.tea-loader').remove();
             list.append(status);
             refocus();
@@ -202,8 +204,8 @@
             picture(m.backdrop_path || m.poster_path, 'w1280', 'tea-art', button);
             var side = button.find('.tea-side');
             picture(m.poster_path, 'w342', 'tea-poster', side);
-            side.append(control($('<div class="selector tea-service">Сервис</div>'), 'service', serviceMenu))
-                .append('<div class="tea-side-note tea-count"></div><div class="tea-side-note tea-synopsis"></div>');
+            side.append('<div class="tea-side-note tea-count"></div><div class="tea-side-note tea-synopsis"></div>');
+
             button.find('.tea-title').text(title);
             button.find('.tea-summary').text([year, type === 'tv' ? 'Сериал' : 'Фильм', original !== title ? original : ''].filter(Boolean).join('  ·  '));
             self.activity.loader(false);
@@ -213,18 +215,9 @@
         this.render = function (js) { return js ? button[0] : button; };
         this.start = function () {
             running = true;
-            var lastListKey;
             function move(dir) {
                 var row = list.find('[data-tea="' + focusKey + '"]')[0];
-                if (dir === 'left' && row) {
-                    lastListKey = focusKey;
-                    focusKey = 'service';
-                    return refocus();
-                }
-                if (dir === 'right' && focusKey === 'service' && list.find('.selector').length) {
-                    focusKey = lastListKey || 'first';
-                    return refocus();
-                }
+                if (dir === 'right' && row) return serviceMenu();
                 if (dir === 'up' && row === list.find('.selector')[0] && row && tools.find('.selector').length) {
                     focusKey = tools.find('.selector').first().attr('data-tea');
                     return refocus();
@@ -634,7 +627,7 @@
         }
         function seasonTool() {
             var seasonButton = compactFilter('Сезон ' + season);
-            tools.append(control(seasonButton, 'season', function () {
+            tools.addClass('tea-season-tools').prepend(control(seasonButton, 'season', function () {
                 options('Сезон', seasonIds, function (id) { season = +id; focusKey = 'first'; showEpisodes(); });
             }));
         }
@@ -731,6 +724,44 @@
                 .append($('<span class="tea-filter-text"></span>').text(label))
                 .append($('<span class="tea-filter-arrow" aria-hidden="true">▾</span>'));
         }
+        var bitrateCache = Object.create(null);
+        function hlsBitrate(row, done) {
+            if (!/^https?:\/\/[^\s]+\.m3u8(?:[?#]|$)/i.test(row.url)) return;
+            var key = JSON.stringify([row.url, qLabel(row)]);
+            var cached = bitrateCache[key];
+            if (cached) {
+                if (cached.waiters) cached.waiters.push(done);
+                else done(cached.value);
+                return;
+            }
+            var entry = bitrateCache[key] = {waiters:[done]};
+            var xhr = http();
+            function finish(value) {
+                if (!entry.waiters) return;
+                var callbacks = entry.waiters;
+                entry.waiters = null;
+                entry.value = value;
+                callbacks.forEach(function (callback) { callback(value); });
+            }
+            xhr.open('GET', row.url, true);
+            xhr.timeout = 4000;
+            xhr.onerror = xhr.ontimeout = xhr.onabort = function () { finish(0); };
+            xhr.onprogress = function (event) { if (event.loaded > 65536) xhr.abort(); };
+            xhr.onload = function () {
+                if (xhr.status !== 200 || !/^#EXTM3U/.test(xhr.responseText)) return finish(0);
+                var levels = xhr.responseText.match(/^#EXT-X-STREAM-INF:.*$/gm) || [];
+                var height = qualityRank(row);
+                var matching = levels.filter(function (level) {
+                    var size = /RESOLUTION=\d+x(\d+)/i.exec(level);
+                    return size && +size[1] === height;
+                });
+                var level = matching.length === 1 ? matching[0] : !height && levels.length === 1 ? levels[0] : '';
+                var bandwidth = /(?:^|[:,])AVERAGE-BANDWIDTH=(\d+)/.exec(level) ||
+                    /(?:^|[:,])BANDWIDTH=(\d+)/.exec(level);
+                finish(bandwidth ? +bandwidth[1] : 0);
+            };
+            xhr.send();
+        }
         function draw() {
             reset();
             var ep = currentEp;
@@ -749,7 +780,7 @@
                 var selected = filters[field] || 'Все';
                 var filter = compactFilter(label + ': ' + (field === 'voice' ? voiceLabel(selected).name : selected));
                 if (filters[field]) filter.addClass('tea-filter-active');
-                tools.append(control(filter, field, function () {
+                tools.find('.tea-gear').before(control(filter, field, function () {
                     options(label, values, function (v) {
                         filters[field] = v === 'Все' ? '' : v;
                         fields.slice(index + 1).forEach(function (k) { filters[k] = ''; });
@@ -769,8 +800,13 @@
                 var group = groups[key], r = group.row, voice = voiceLabel(r.voice);
                 var caption = [r.source, voice.kind, isFavorite(r) ? 'Ваш выбор' : ''].filter(Boolean).join(' · ');
                 var quality = qLabel(r) + (group.qualities.length > 1 ? ' +' : '');
-                line(voice.name, caption, quality + '  ▷', 'stream' + i,
+                var card = line(voice.name, caption, quality + '  ▷', 'stream' + i,
                     function () { launch(r); }, i === 0 && ep.number ? ep : null);
+                if (i < 4) hlsBitrate(r, function (rate) {
+                    if (!alive || !rate) return;
+                    var label = (rate / 1000000).toFixed(1).replace('.', ',');
+                    card.find('.tea-caption').text(caption + ' · ' + label + ' Мбит/с');
+                });
             });
             if (!visible.length) list.append($('<div class="tea-status">').text('Нет доступных вариантов. Повторите поиск.'));
             refreshButton(function () {
@@ -782,7 +818,7 @@
         }
         function refreshButton(retry) {
             var refresh = $('<div class="selector tea-refresh" title="Повторить поиск" aria-label="Повторить поиск">↻</div>');
-            tools.append(control(refresh, 'retry', retry));
+            tools.find('.tea-gear').before(control(refresh, 'retry', retry));
         }
         function serviceMenu() {
             var items = [];
@@ -798,7 +834,7 @@
                 close();
                 updatePlugin();
             }));
-            menu('Сервис', items, close);
+            menu('Настройки', items, close);
         }
         function showEpisodeReport() {
         var location = window.location;
