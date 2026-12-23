@@ -627,11 +627,10 @@
             var season = ep.season;
             var providers = ['VideoDB', 'Kinogo', 'Zetflix', 'VeoVeo', 'Filmix', 'Kinotochka'];
             var pending = providers.length, variants = [], failed = 0;
-            var finished = false, grace, jobs = [];
+            var finished = false, jobs = [];
             function present() {
                 if (finished) return;
                 finished = true;
-                clearTimeout(grace);
                 jobs.forEach(function (job) { if (job.readyState !== 4) job.abort(); });
                 variants.sort(function (a,b) {
                     return providers.indexOf(a.source) - providers.indexOf(b.source);
@@ -655,9 +654,6 @@
                             season:season, episode:ep.number});
                     });
                     if (!--pending) return present();
-                    var hd = variants.some(function (r) { return qualityRank(r) >= 720; });
-                    var preferred = !pref.voice || variants.some(function (r) { return r.voice === pref.voice; });
-                    if (!waitAll && !grace && hd && preferred) grace = setTimeout(present, 2200);
                 }, true));
             });
         }
