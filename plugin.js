@@ -1,4 +1,4 @@
-// Буратино 3.15 · Lampa · ES5
+// Буратино 3.16 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.15';
+    var brand = 'Буратино 3.16';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -584,8 +584,10 @@
             var first = payload(ep, r, streams);
             var playlist = [first];
             if (ep.number) {
-                playlist = seasons[ep.season].map(function (next) {
-                    if (next.number === ep.number) return first;
+                var upcoming = seasons[ep.season].filter(function (next) {
+                    return next.number > ep.number;
+                });
+                playlist = playlist.concat(upcoming.map(function (next) {
                     var cell = {title:title + ' · S' + next.season + ' E' + next.number, timeline:timeline(next)};
                     cell.season = next.season;
                     cell.episode = next.number;
@@ -610,7 +612,7 @@
                         });
                     };
                     return cell;
-                });
+                }));
             }
             Lampa.Player.playlist(playlist);
             Lampa.Player.play(first);
