@@ -1,4 +1,4 @@
-// Буратино 3.5 · Lampa · ES5
+// Буратино 3.6 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.5';
+    var brand = 'Буратино 3.6';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -564,11 +564,15 @@
             Lampa.Player.playlist(playlist);
             Lampa.Player.play(first);
         }
-        function options(label, values, callback) {
-            menu(label, values.map(function (v) {return option(v, function () {
-                callback(v);
-                close();
-            });}), close);
+        function options(label, values, callback, selected) {
+            menu(label, values.map(function (v) {
+                var item = option(v, function () {
+                    callback(v);
+                    close();
+                });
+                item.selected = v === selected;
+                return item;
+            }), close);
         }
         function seasonTool() {
             tool('Сезон', String(season), 'season', function () {
@@ -635,12 +639,13 @@
                     if (values.indexOf(v) < 0) values.push(v);
                 });
                 if (values.length < 2) return;
-                tool(label, filters[field] || (values.length === 2 ? values[1] : 'Все'), field, function () {
+                var selected = filters[field] || 'Все';
+                tool(label, selected, field, function () {
                     options(label, values, function (v) {
                         filters[field] = v === 'Все' ? '' : v;
                         fields.slice(index + 1).forEach(function (k) { filters[k] = ''; });
                         draw();
-                    });
+                    }, selected);
                 });
                 if (filters[field]) visible = visible.filter(function (r) { return value(r, field) === filters[field]; });
             });
