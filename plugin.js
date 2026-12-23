@@ -1,4 +1,4 @@
-// MyOnline 2.0 · Lampa · ES5
+// MyOnline 2.1 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -128,7 +128,7 @@
                 }
                 function sources() {
                     if (token !== generation || !$.contains(document, button[0])) return;
-                    menu(heading + ' · MyOnline 2.0', groups.concat([
+                    menu(heading + ' · MyOnline 2.1', groups.concat([
                         row(message || 'Повторить поиск', message ? 'OK — повторить поиск' : 'Заново проверить источники', search),
                         row('Настройки', 'Личный каталог и прямая ссылка', home)
                     ]), close);
@@ -481,17 +481,92 @@
                             var prefix = field === 'season' ? 'Сезон ' : field === 'episode' ? 'Серия ' : '';
                             return item(prefix + g.name, tags.join(' · '), function () { pick(g.rows, fields.slice(1), show); });
                         });
-                        if (field === 'source') items.push(item('Другие источники', 'Архив и личная библиотека', other));
+                        if (field === 'source' && type === 'movie') items.push(item('Другие источники', 'Архив и личная библиотека', other));
                         menu(heading, items, back);
                     }
                     show();
                 }
+                function series() {
+                    var imdb = m.imdb_id || (m.external_ids || {}).imdb_id || '';
+                    var year = String(m.first_air_date || m.year || '').slice(0, 4);
+                    function retry() {
+                        if (!current()) return;
+                        menu(heading, [item('Повторить поиск', 'Не удалось получить список серий', online),
+                            item('Назад', 'Вернуться к карточке', close)], close);
+                    }
+                    function episodes(season, list, back) {
+                        if (!current()) return;
+                        function show() { episodes(season, list, back); }
+                        menu(heading + ' · Сезон ' + season, list.map(function (ep) {
+                            return item('Серия ' + ep.number, ep.name || title, function () {
+                                var pending = 2, variants = [], failed = 0;
+                                var params = {id:m.id, imdb_id:imdb, kinopoisk_id:m.kinopoisk_id || m.kp_id,
+                                    title:title, original_title:original, serial:1, year:year,
+                                    rchtype:'cors', season:season, episode:ep.number};
+                                var query = Object.keys(params).filter(function (k) { return params[k]; })
+                                    .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
+                                notify('Ищу озвучки · S' + season + ' E' + ep.number);
+                                ['Zetflix', 'VeoVeo'].forEach(function (provider) {
+                                    request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data) {
+                                        if (!current()) return;
+                                        if (!data || !Array.isArray(data.streams)) failed++;
+                                        else data.streams.forEach(function (stream) {
+                                            if (!stream || !/^https:\/\/[^\s/]+\/\S+/i.test(stream.url)) return;
+                                            variants.push({source:provider, voice:stream.voice || 'Основная',
+                                                quality:stream.quality || 'Авто', url:stream.url,
+                                                season:season, episode:ep.number});
+                                        });
+                                        if (--pending) return;
+                                        if (!variants.length) {
+                                            notify(failed ? 'Не все источники ответили' : 'Для этой серии пока нет видео');
+                                            return show();
+                                        }
+                                        variants.sort(function (a,b) { return b.source.localeCompare(a.source); });
+                                        pick(variants, ['source','voice'], show);
+                                    }, true);
+                                });
+                            });
+                        }), back);
+                    }
+                    function render(rows) {
+                        if (!current()) return;
+                        var seasons = {};
+                        (Array.isArray(rows) ? rows : []).forEach(function (ep) {
+                            if (!ep || !(+ep.season > 0 && +ep.number > 0)) return;
+                            if (!seasons[ep.season]) seasons[ep.season] = [];
+                            seasons[ep.season].push(ep);
+                        });
+                        var ids = Object.keys(seasons).sort(function (a,b) { return a-b; });
+                        if (!ids.length) return retry();
+                        function show() {
+                            menu(heading, ids.map(function (n) {
+                                return item('Сезон ' + n, 'Серий: ' + seasons[n].length, function () {
+                                    episodes(+n, seasons[n], show);
+                                });
+                            }), close);
+                        }
+                        show();
+                    }
+                    var local = [];
+                    if (Array.isArray(m.seasons)) m.seasons.forEach(function (s) {
+                        if (!s || !s.season_number) return;
+                        for (var i = 1; i <= Math.min(2000, s.episode_count); i++)
+                            local.push({season:s.season_number, number:i});
+                    });
+                    if (local.length && imdb) return render(local);
+                    var api = 'https://api.tvmaze.com/';
+                    request(api + (imdb ? 'lookup/shows?imdb=' + enc(imdb) : 'singlesearch/shows?q=' + enc(original)), function (show) {
+                        if (!current()) return;
+                        if (!show || !show.id || (!imdb && (String(show.name).toLowerCase() !== original.toLowerCase() ||
+                            (year && String(show.premiered).slice(0,4) !== year)))) return render(local);
+                        imdb = imdb || (show.externals || {}).imdb || '';
+                        if (local.length) return render(local);
+                        request(api + 'shows/' + show.id + '/episodes', render, true);
+                    }, true);
+                }
                 function other() {
                     if (type === 'movie') return search();
-                    var url = Lampa.Storage.get(catalogKey, '');
-                    if (url) return catalog(url);
-                    notify('Нет совпадений для сериала');
-                    home();
+                    series();
                 }
                 function finish() {
                     if (ended || !current()) return;
@@ -521,9 +596,9 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 2.0 · ' + title, items, close);
+            menu('MyOnline 2.1 · ' + title, items, close);
         }
-        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.0</span></div>');
+        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.1</span></div>');
         button.on('hover:long', function () {
             generation++;
             home();
