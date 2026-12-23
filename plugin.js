@@ -1,4 +1,4 @@
-// Буратино 3.10 · Lampa · ES5
+// Буратино 3.11 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.10';
+    var brand = 'Буратино 3.11';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -53,6 +53,8 @@
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
+        '.tea-room .tea-shade{background:linear-gradient(90deg,#0b1316 0%,rgba(11,19,22,.88) 65%,rgba(11,19,22,.75)),linear-gradient(0deg,#0b1316,transparent)}',
+        '.tea-tool[data-tea="season"]{flex:0 0 auto;min-width:6em}.tea-watched{opacity:.52}.tea-watched.focus{opacity:1}.tea-still{width:6em;height:3.4em;object-fit:cover;border-radius:.3em;margin-right:.8em}.tea-side-note{font-size:.8em;margin-top:.7em;color:#c7d1d2}.tea-synopsis{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tea-room .focus .time-line>div{background:#304245!important}',
         '.tea-status{padding:1em 0;color:#e0e9e8;display:flex;align-items:center;gap:.7em}.tea-loader{width:1.15em;height:1.15em;border:.14em solid rgba(246,215,153,.3);border-top-color:#f6d799;border-radius:50%;animation:tea-spin .8s linear infinite;flex:0 0 auto}@keyframes tea-spin{to{transform:rotate(360deg)}}.tea-tool:first-child{flex:1}'
     ].join('\n');
     $('<style>').text(teaStyles).appendTo('head');
@@ -71,7 +73,7 @@
     }
     function TeaScreen(object) {
         var self = this, m = object.movie, alive = true, running = false, focusKey = 'first';
-        var button = $('<div class="tea-room"><div class="tea-shade"></div><div class="tea-inner"><div class="tea-brand"></div><div class="tea-title"></div><div class="tea-summary"></div><div class="tea-tools"></div><div class="tea-layout"><div class="tea-side"></div><div class="tea-list"></div></div></div></div>');
+        var button = $('<div class="tea-room"><div class="tea-shade"></div><div class="tea-inner"><div class="tea-title"></div><div class="tea-summary"></div><div class="tea-tools"></div><div class="tea-layout"><div class="tea-side"></div><div class="tea-list"></div></div></div></div>');
         var tools = button.find('.tea-tools'), list = button.find('.tea-list');
         function close() { if (alive && running) Lampa.Controller.toggle('content'); }
         function image(path, size) {
@@ -93,6 +95,7 @@
             el.attr('data-tea', id).on('hover:focus', function () {
                 focusKey = id;
                 if (this.parentNode !== list[0]) return;
+                if (typeof el.data('episode') === 'object') showEpisodeNote(el.data('episode'));
                 var top = this.getBoundingClientRect(), bounds = list[0].getBoundingClientRect();
                 if (top.top < bounds.top) list[0].scrollTop += top.top - bounds.top;
                 if (top.bottom > bounds.bottom) list[0].scrollTop += top.bottom - bounds.bottom;
@@ -110,7 +113,16 @@
             el.find('.tea-name').text(name);
             el.find('.tea-caption').text(caption);
             el.find('.tea-tail').text(tag);
-            if (ep && Lampa.Timeline && Lampa.Timeline.render) el.find('.tea-body').append(Lampa.Timeline.render(timeline(ep)));
+            if (ep) {
+                var progress = timeline(ep);
+                if (progress.percent > 0 && progress.percent < 90 && Lampa.Timeline.render)
+                    el.find('.tea-body').append(Lampa.Timeline.render(progress));
+                if (id.indexOf('ep') === 0) {
+                    el.data('episode', ep);
+                    if (progress.percent >= 90) el.addClass('tea-watched');
+                    picture(ep.still, 'w300', 'tea-still', el);
+                }
+            }
             list.append(control(el, id, fn));
         }
         function updatePlugin() {
@@ -140,6 +152,7 @@
         }
         function reset(message) {
             tools.empty();
+            button.find('.tea-count,.tea-synopsis').empty();
             list.empty();
         }
         function loading(message) {
@@ -163,8 +176,8 @@
             picture(m.backdrop_path || m.poster_path, 'w1280', 'tea-art', button);
             var side = button.find('.tea-side');
             picture(m.poster_path, 'w342', 'tea-poster', side);
-            side.append(control($('<div class="selector tea-service">Сервис</div>'), 'service', serviceMenu));
-            button.find('.tea-brand').append(puppet).append($('<span>').text(brand));
+            side.append(control($('<div class="selector tea-service">Сервис</div>'), 'service', serviceMenu))
+                .append('<div class="tea-side-note tea-count"></div><div class="tea-side-note tea-synopsis"></div>');
             button.find('.tea-title').text(title);
             button.find('.tea-summary').text([year, type === 'tv' ? 'Сериал' : 'Фильм', original !== title ? original : ''].filter(Boolean).join('  ·  '));
             self.activity.loader(false);
@@ -184,6 +197,10 @@
                 }
                 if (dir === 'right' && focusKey === 'service' && list.find('.selector').length) {
                     focusKey = lastListKey || 'first';
+                    return refocus();
+                }
+                if (dir === 'up' && row === list.find('.selector')[0] && row && tools.find('.selector').length) {
+                    focusKey = tools.find('.selector').first().attr('data-tea');
                     return refocus();
                 }
                 if (Navigator.canmove(dir)) Navigator.move(dir);
@@ -594,29 +611,59 @@
                 options('Сезон', seasonIds, function (id) { season = +id; focusKey = 'first'; showEpisodes(); });
             });
         }
+        var seasonMetadata = {};
+        function showEpisodeNote(ep) {
+            button.find('.tea-synopsis').text(ep && ep.overview || '');
+        }
+        function loadSeasonMetadata(number) {
+            var tmdb = Lampa.TMDB;
+            if (seasonMetadata[number] || !tmdb || !tmdb.api || !tmdb.key ||
+                !/^\d+$/.test(m.id) || ['tmdb', 'cub'].indexOf(m.source || 'tmdb') < 0) return;
+            seasonMetadata[number] = true;
+            request(tmdb.api('tv/' + m.id + '/season/' + number + '?language=ru-RU&api_key=' + enc(tmdb.key())), function (data) {
+                if (!alive || !data || !Array.isArray(data.episodes)) return;
+                var entries = {};
+                data.episodes.forEach(function (ep) { entries[ep.episode_number] = ep; });
+                (seasons[number] || []).forEach(function (ep) {
+                    var details = entries[ep.number];
+                    if (!details) return;
+                    ep.name = details.name || ep.name;
+                    ep.still = details.still_path;
+                    ep.runtime = details.runtime;
+                    ep.overview = details.overview;
+                });
+                if (mode === 'episodes' && season === number) showEpisodes();
+            }, true, 5000);
+        }
         function showEpisodes() {
             generation++;
             mode = 'episodes';
             reset();
             seasonTool();
-            var autoNext = String(Lampa.Storage.field('playlist_next')) === 'true';
-            tool('Автопереход Lampa', autoNext ? 'Включён' : 'Выключен', 'auto', function () {
-                Lampa.Storage.set('playlist_next', !autoNext);
-                showEpisodes();
-            });
-            button.find('.tea-summary').text([year, 'Сезон ' + season, 'Серий: ' + seasons[season].length].filter(Boolean).join('  ·  '));
-            seasons[season].forEach(function (ep) {
+            var episodes = seasons[season], watched = 0;
+            if (focusKey === 'first') {
+                var next = episodes.filter(function (ep) {
+                    var percent = timeline(ep).percent || 0;
+                    return percent > 0 && percent < 90;
+                })[0] || episodes.filter(function (ep) { return (timeline(ep).percent || 0) < 90; })[0] || episodes[0];
+                focusKey = 'ep' + next.number;
+            }
+            button.find('.tea-summary').text([year, 'Серий: ' + episodes.length].filter(Boolean).join('  ·  '));
+            episodes.forEach(function (ep) {
                 var known = cache[ep.season + '-' + ep.number];
                 var best = known && known.rows.length ? sorted(known.rows, pref)[0] : null;
                 var progress = timeline(ep).percent || 0;
-                var caption = progress >= 90 ? '✓ Просмотрено' :
-                    progress > 0 ? 'Просмотрено ' + Math.floor(progress) + '% · продолжить' :
-                    best ? best.source + ' · ' + best.voice : ep.name || 'Выбрать озвучку и качество';
-                line('Серия ' + ep.number, caption, progress >= 90 ? '✓' : best ? qLabel(best) : '›', 'ep' + ep.number, function () {
-                    openEpisode(ep, false);
-                }, ep);
+                if (progress >= 90) watched++;
+                var details = [ep.runtime ? ep.runtime + ' мин' : '', best ? qLabel(best) + ' · ' + best.voice : '',
+                    progress > 0 && progress < 90 ? Math.floor(progress) + '% · продолжить' : ''];
+                line(ep.number + '. ' + (ep.name || 'Серия ' + ep.number), details.filter(Boolean).join(' · '),
+                    progress >= 90 ? '✓' : '›', 'ep' + ep.number, function () {
+                        openEpisode(ep, false);
+                    }, ep);
             });
+            button.find('.tea-count').text('Просмотрено ' + watched + ' из ' + episodes.length);
             refocus();
+            loadSeasonMetadata(season);
         }
         var episodeReport;
         function openEpisode(ep, waitAll) {
@@ -686,6 +733,11 @@
             if (mode === 'streams' && currentEp.number && episodeReport) {
                 items.push(option('Ответы источников', showEpisodeReport));
             }
+            var autoNext = String(Lampa.Storage.field('playlist_next')) === 'true';
+            items.push(option('Автопереход: ' + (autoNext ? 'включён' : 'выключен'), function () {
+                Lampa.Storage.set('playlist_next', !autoNext);
+                serviceMenu();
+            }));
             items.push(option('Обновить плагин', function () {
                 close();
                 updatePlugin();
@@ -792,7 +844,7 @@
                 }
                 seasonIds.forEach(function (s) {seasons[s].sort(function (a,b) {return a.number-b.number;});});
                 season = seasons[pref.season] ? +pref.season : +seasonIds[0];
-                focusKey = pref.number ? 'ep' + pref.number : 'first';
+                focusKey = 'first';
                 showEpisodes();
             }
             function finish() {
