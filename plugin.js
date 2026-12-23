@@ -1,4 +1,4 @@
-// Буратино 3.4 · Lampa · ES5
+// Буратино 3.5 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.4';
+    var brand = 'Буратино 3.5';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -198,7 +198,7 @@
         }
         function request(url, success, quiet) {
             var xhr = http();
-            function fail(msg) { if (quiet) success(null); else notify(msg); }
+            function fail(msg) { if (quiet) success(null, msg); else notify(msg); }
             if (!quiet) notify('Загрузка…');
             xhr.open('GET', url, true);
             xhr.timeout = quiet ? 15000 : 18000;
@@ -600,13 +600,15 @@
             line('Обновить плагин', 'Проверить новую версию и перезапустить Lampa', '↻', 'update', updatePlugin);
             refocus();
         }
+        var episodeReport;
         function openEpisode(ep, waitAll) {
             var ticket = ++generation;
             currentEp = ep;
             mode = 'streams';
             loading('Ищу озвучки · Серия ' + ep.number + '…');
-            resolveEpisode(ep, waitAll, function (rows) {
+            resolveEpisode(ep, waitAll, function (rows, report) {
                 if (!alive || generation !== ticket) return;
+                episodeReport = report;
                 display(rows, ep);
             });
         }
@@ -652,6 +654,13 @@
                 if (ep.number) openEpisode(ep, true);
                 else startSearch();
             });
+            if (ep.number && episodeReport) {
+                line('Ответы источников', 'Сезон ' + ep.season + ' · Серия ' + ep.number, '›', 'report', function () {
+                    menu('Ответы источников', episodeReport.map(function (result) {
+                        return option(result, close);
+                    }), close);
+                });
+            }
             line('Обновить плагин', 'Проверить новую версию и перезапустить Lampa', '↻', 'update', updatePlugin);
             if (!ep.number && !streams.some(function (r) { return r.source === 'Internet Archive'; })) line('Internet Archive', 'Поиск по названию и году', '›', 'archive', search);
             refocus();
@@ -659,17 +668,17 @@
         function resolveEpisode(ep, waitAll, done) {
             var id = ep.season + '-' + ep.number;
             var hit = cache[id];
-            if (!waitAll && hit && Date.now() - hit.time < 180000) return done(hit.rows);
+            if (!waitAll && hit && Date.now() - hit.time < 180000) return done(hit.rows, hit.report);
             var local = anime.concat(library).filter(function (r) { return +r.season === ep.season && +r.episode === ep.number; });
             if (local.length && !waitAll) return done(local);
-            function complete(rows) {
+            function complete(rows, report) {
                 var all = local.concat(rows);
-                if (all.length) cache[id] = {time:Date.now(), rows:all};
-                done(all);
+                if (all.length) cache[id] = {time:Date.now(), rows:all, report:report};
+                done(all, report);
             }
             var season = ep.season;
             var providers = ['VideoDB', 'Kinogo', 'Zetflix', 'VeoVeo', 'Filmix', 'Kinotochka'];
-            var pending = providers.length, variants = [], failed = 0;
+            var pending = providers.length, variants = [], failed = 0, report = {};
             var finished = false, jobs = [];
             function present() {
                 if (finished) return;
@@ -680,7 +689,7 @@
                 });
 
                 if (failed && !variants.length && !local.length && alive) notify('Не все источники ответили');
-                complete(variants);
+                complete(variants, providers.map(function (name) { return name + ' · ' + report[name]; }));
             }
             var params = {id:m.id, imdb_id:imdb, kinopoisk_id:m.kinopoisk_id || m.kp_id,
                 title:title, original_title:original, serial:1, year:year,
@@ -688,7 +697,8 @@
             var query = Object.keys(params).filter(function (k) { return params[k]; })
                 .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
             providers.forEach(function (provider) {
-                jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data) {
+                jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data, error) {
+                    var before = variants.length;
                     if (!data || !Array.isArray(data.streams)) failed++;
                     else data.streams.forEach(function (stream) {
                         if (!stream || !/^https:\/\/[^\s/]+\/\S+/i.test(stream.url)) return;
@@ -696,6 +706,9 @@
                             quality:stream.quality || 'Авто', url:stream.url,
                             season:season, episode:ep.number});
                     });
+                    var count = variants.length - before;
+                    report[provider] = error || (count ? 'Вариантов: ' + count :
+                        data && Array.isArray(data.streams) && data.streams.length ? 'Ссылки не подошли' : 'Нет вариантов');
                     if (!--pending) return present();
                 }, true));
             });
