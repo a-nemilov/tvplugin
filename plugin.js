@@ -1,4 +1,4 @@
-// Буратино 3.0 · Lampa · ES5
+// Буратино 3.1 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -37,7 +37,7 @@
         '.tea-body{flex:1;min-width:0}.tea-name{font-weight:600;font-size:1.1em}.tea-caption{margin-top:.15em}.tea-tail{color:#f6d799;margin-left:1em;font-weight:600}',
         '.tea-room .selector.focus{background:#f8e1b6;color:#142024;box-shadow:none}.tea-room .focus .tea-caption,.tea-room .focus .tea-label,.tea-room .focus .tea-tail{color:#304245}',
         '.tea-room .selector.focus:after{display:none}.tea-line .time-line{position:relative;height:.2em;margin-top:.45em;border-radius:1em;overflow:hidden}',
-        '.tea-status{padding:1em 0;color:#e0e9e8}.tea-room .tea-tool:first-child{flex:0 0 auto}'
+        '.tea-status{padding:1em 0;color:#e0e9e8;display:flex;align-items:center;gap:.7em}.tea-loader{width:1.15em;height:1.15em;border:.14em solid rgba(246,215,153,.3);border-top-color:#f6d799;border-radius:50%;animation:tea-spin .8s linear infinite;flex:0 0 auto}@keyframes tea-spin{to{transform:rotate(360deg)}}.tea-tool:first-child{flex:0 0 auto}'
     ].join('\n');
     $('<style>').text(teaStyles).appendTo('head');
     function attach(e) {
@@ -101,10 +101,14 @@
             tools.empty();
             list.empty();
             tool('Меню', '← Назад', 'back', backward);
-            tool('Плагин', 'Настройки', 'prefs', settings);
-            if (message) list.append($('<div class="tea-status">').text(message));
         }
-        function loading(message) { reset(message); refocus(); }
+        function loading(message) {
+            reset();
+            var status = $('<div class="tea-status"><span class="tea-loader"></span><span></span></div>');
+            status.find('span').last().text(message);
+            list.append(status);
+            refocus();
+        }
         function backward() {
             if (mode === 'archive' && hadPrimary) return startSearch();
             if (mode === 'streams' && type === 'tv') {
@@ -731,14 +735,6 @@
             extraSources(m, collect(matches));
             if (!m.original_language || /^(ja|zh)$/.test(m.original_language)) animeSources(m, collect(anime));
             else collect(anime)([]);
-        }
-        function settings() {
-            menu(brand + ' · 3.0', [
-                option('Личный каталог', function () {edit(catalogKey, 'Адрес каталога', startSearch);}),
-                option('Открыть по ссылке', function () {edit(key, 'MP4 или M3U8', function (url) {
-                    Lampa.Player.play({title:title, url:url});
-                });})
-            ], close);
         }
     }
     Lampa.Component.add('tea_online', TeaScreen);
