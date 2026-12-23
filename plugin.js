@@ -1,4 +1,4 @@
-// MyOnline 2.3 · Lampa · ES5
+// А, пойдем пить чай 2.4 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -128,7 +128,7 @@
                 }
                 function sources() {
                     if (token !== generation || !$.contains(document, button[0])) return;
-                    menu(heading + ' · MyOnline 2.3', groups.concat([
+                    menu(heading + ' · А, пойдем пить чай 2.4', groups.concat([
                         row(message || 'Повторить поиск', message ? 'OK — повторить поиск' : 'Заново проверить источники', search),
                         row('Настройки', 'Личный каталог и прямая ссылка', home)
                     ]), close);
@@ -606,7 +606,7 @@
                     if (!--pending) finish();
                 }
                 var timer = setTimeout(finish, 16000);
-                notify('MyOnline · поиск источников…');
+                notify('Андрей, пойдём пить чай…');
                 try { extraSources(m, collect); } catch (err) { collect([]); }
                 if (m.original_language && m.original_language !== 'ja' && m.original_language !== 'zh') collect([]);
                 else try { animeSources(m, collect); } catch (err) { collect([]); }
@@ -618,9 +618,9 @@
             if (url) items.push(option('Мой каталог', function () { catalog(url); }));
             items.push(option('Ссылка на каталог JSON', function () { edit(catalogKey, 'Адрес каталога', catalog); }));
             items.push(option('Открыть по ссылке', function () { edit(key, 'MP4 или M3U8', play); }));
-            menu('MyOnline 2.3 · ' + title, items, close);
+            menu('А, пойдем пить чай 2.4 · ' + title, items, close);
         }
-        var button = $('<div class="full-start__button selector view--myonline"><span>MyOnline 2.3</span></div>');
+        var button = $('<div class="full-start__button selector view--myonline"><span>А, пойдем пить чай</span></div>');
         button.on('hover:long', function () {
             generation++;
             home();

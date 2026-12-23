@@ -1,4 +1,4 @@
-// MyOnline — stable installation URL. Resolve the current commit once per launch.
+// «А, пойдем пить чай» — stable installation URL. Resolve the current commit once per launch.
 (function () {
     'use strict';
     if (window.myOnlineLoader || window.myOnlineV1) return;
@@ -20,7 +20,7 @@
             if (valid(previous) && previous !== ref) return load(previous);
             if (ref !== 'main') { previous = null; return load('main'); }
             window.myOnlineLoader = false;
-            Lampa.Noty.show('MyOnline не загрузился. Проверьте доступ к jsDelivr');
+            Lampa.Noty.show('«А, пойдем пить чай» не загрузился. Проверьте доступ к jsDelivr');
         };
         (document.head || document.documentElement).appendChild(script);
     }
