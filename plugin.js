@@ -1,4 +1,4 @@
-// Буратино 3.7 · Lampa · ES5
+// Буратино 3.8 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.7';
+    var brand = 'Буратино 3.8';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -196,12 +196,12 @@
             });
             return x;
         }
-        function request(url, success, quiet) {
+        function request(url, success, quiet, timeout) {
             var xhr = http();
             function fail(msg) { if (quiet) success(null, msg); else notify(msg); }
             if (!quiet) notify('Загрузка…');
             xhr.open('GET', url, true);
-            xhr.timeout = quiet ? 15000 : 18000;
+            xhr.timeout = timeout || (quiet ? 15000 : 18000);
             xhr.onerror = xhr.ontimeout = function () { fail('Нет ответа. Проверьте сеть и доступ CORS'); };
             xhr.onload = function () {
                 if (xhr.status !== 200) return fail('Ошибка HTTP ' + xhr.status);
@@ -703,27 +703,42 @@
                 if (failed && !variants.length && !local.length && alive) notify('Не все источники ответили');
                 complete(variants, providers.map(function (name) { return name + ' · ' + report[name]; }));
             }
-            var params = {id:m.id, imdb_id:imdb, kinopoisk_id:m.kinopoisk_id || m.kp_id,
-                title:title, original_title:original, serial:1, year:year,
-                rchtype:'cors', season:season, episode:ep.number};
-            var query = Object.keys(params).filter(function (k) { return params[k]; })
-                .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
-            providers.forEach(function (provider) {
-                jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data, error) {
-                    var before = variants.length;
-                    if (!data || !Array.isArray(data.streams)) failed++;
-                    else data.streams.forEach(function (stream) {
-                        if (!stream || !/^https:\/\/[^\s/]+\/\S+/i.test(stream.url)) return;
-                        variants.push({source:provider, voice:stream.voice || 'Основная',
-                            quality:stream.quality || 'Авто', url:stream.url,
-                            season:season, episode:ep.number});
-                    });
-                    var count = variants.length - before;
-                    report[provider] = error || (count ? 'Вариантов: ' + count :
-                        data && Array.isArray(data.streams) && data.streams.length ? 'Ссылки не подошли' : 'Нет вариантов');
-                    if (!--pending) return present();
-                }, true));
-            });
+            function queryProviders(searchTitle) {
+                var params = {id:m.id, imdb_id:imdb, kinopoisk_id:m.kinopoisk_id || m.kp_id,
+                    title:searchTitle, original_title:original, serial:1, year:year,
+                    rchtype:'cors', season:season, episode:ep.number};
+                var query = Object.keys(params).filter(function (k) { return params[k]; })
+                    .map(function (k) { return k + '=' + enc(params[k]); }).join('&');
+                providers.forEach(function (provider) {
+                    jobs.push(request('https://app.bwa.ad/lite/' + provider.toLowerCase() + '?' + query, function (data, error) {
+                        var before = variants.length;
+                        if (!data || !Array.isArray(data.streams)) failed++;
+                        else data.streams.forEach(function (stream) {
+                            if (!stream || !/^https:\/\/[^\s/]+\/\S+/i.test(stream.url)) return;
+                            variants.push({source:provider, voice:stream.voice || 'Основная',
+                                quality:stream.quality || 'Авто', url:stream.url,
+                                season:season, episode:ep.number});
+                        });
+                        var count = variants.length - before;
+                        report[provider] = error || (count ? 'Вариантов: ' + count :
+                            data && Array.isArray(data.streams) && data.streams.length ? 'Ссылки не подошли' : 'Нет вариантов');
+                        if (!--pending) return present();
+                    }, true));
+                });
+            }
+
+            // Some sources match only the Russian title even when IMDb ID is present.
+            var tmdb = Lampa.TMDB;
+            if (/[а-яё]/i.test(title) || !/^\d+$/.test(m.id) ||
+                ['tmdb', 'cub'].indexOf(m.source || 'tmdb') < 0 ||
+                !tmdb || !tmdb.api || !tmdb.key) return queryProviders(title);
+            request(tmdb.api('tv/' + m.id + '/translations?api_key=' + enc(tmdb.key())), function (data) {
+                if (!alive) return;
+                var russian = data && Array.isArray(data.translations) && data.translations.filter(function (item) {
+                    return item && item.iso_639_1 === 'ru' && item.data && item.data.name;
+                })[0];
+                queryProviders(russian ? russian.data.name : title);
+            }, true, 4000);
         }
         function startSearch() {
             var token = ++generation, catalogUrl = Lampa.Storage.get(catalogKey, '');
