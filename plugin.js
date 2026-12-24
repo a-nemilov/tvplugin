@@ -1,4 +1,4 @@
-// Буратино 3.16 · Lampa · ES5
+// Буратино 3.17 · Lampa · ES5
 (function () {
     'use strict';
     if (window.myOnlineV1) return;
@@ -17,7 +17,7 @@
     function option(title, run) {
         return { title: String(title).replace(/[<>]/g, ''), run: run };
     }
-    var brand = 'Буратино 3.16';
+    var brand = 'Буратино 3.17';
     // Lampa uses the saved extension entry for the name in Settings.
     function nameInstalledPlugin() {
         var plugins = window.Lampa && Lampa.Plugins;
@@ -827,6 +827,12 @@
             if (mode === 'streams' && currentEp.number && episodeReport) {
                 items.push(option('Ответы источников', showEpisodeReport));
             }
+            var episode = mode === 'streams' && currentEp && currentEp.number ? currentEp : null;
+            var query = title + (year ? ' ' + year : '');
+            if (episode) query += ' сезон ' + episode.season + ' серия ' + episode.number;
+            items.push(option('Искать в ВК Видео ↗', function () {
+                window.location.assign('https://vkvideo.ru/search?q=' + enc(query));
+            }));
             var autoNext = String(Lampa.Storage.field('playlist_next')) === 'true';
             items.push(option('Автопереход: ' + (autoNext ? 'включён' : 'выключен'), function () {
                 Lampa.Storage.set('playlist_next', !autoNext);
